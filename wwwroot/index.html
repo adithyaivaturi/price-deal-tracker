@@ -77,6 +77,7 @@
 
   <script>
     const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxpzFprNKeN3s8B6HFolqL-hFapGadb_2p_GmREy-OB3Z-o4yQLK-P7EXll43GzC3uUEQ/exec';
 
     function getLocalProducts() {
       return JSON.parse(localStorage.getItem('tracked_products') || '[]');
@@ -138,6 +139,13 @@
         items.push(body);
         saveLocalProducts(items);
       }
+
+      // Also send to Google Sheet
+      fetch(GOOGLE_SHEET_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        body: JSON.stringify(body)
+      }).catch(() => {});
 
       e.target.reset();
       loadProducts();
