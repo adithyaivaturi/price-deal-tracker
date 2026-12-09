@@ -119,6 +119,13 @@
     document.getElementById('trackForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       let rawUrl = document.getElementById('url').value.trim();
+      try {
+        const u = new URL(rawUrl);
+        if (u.pathname === '/' || u.pathname === '') {
+          alert('Please paste a specific product link, not the store homepage!');
+          return;
+        }
+      } catch {}
       const amazonMatch = rawUrl.match(/amazon\.in\/(?:.*\/)?dp\/([A-Z0-9]{10})/i);
       if (amazonMatch) {
         rawUrl = `https://www.amazon.in/dp/${amazonMatch[1]}`;
