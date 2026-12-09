@@ -117,10 +117,15 @@
 
     document.getElementById('trackForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      let rawUrl = document.getElementById('url').value.trim();
+      const amazonMatch = rawUrl.match(/amazon\.in\/(?:.*\/)?dp\/([A-Z0-9]{10})/i);
+      if (amazonMatch) {
+        rawUrl = `https://www.amazon.in/dp/${amazonMatch[1]}`;
+      }
       const body = {
         id: Math.random().toString(36).slice(2, 10),
         name: document.getElementById('name').value,
-        url: document.getElementById('url').value,
+        url: rawUrl,
         targetPrice: parseFloat(document.getElementById('targetPrice').value),
         alertEmail: document.getElementById('alertEmail').value,
         currentPrice: null,
