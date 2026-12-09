@@ -122,6 +122,10 @@
       if (amazonMatch) {
         rawUrl = `https://www.amazon.in/dp/${amazonMatch[1]}`;
       }
+      const flipkartMatch = rawUrl.match(/(https?:\/\/(?:www\.)?flipkart\.com\/[^?#]+\/p\/itm[a-zA-Z0-9]+)/i);
+      if (flipkartMatch) {
+        rawUrl = flipkartMatch[1];
+      }
       const body = {
         id: Math.random().toString(36).slice(2, 10),
         name: document.getElementById('name').value,
