@@ -121,7 +121,7 @@
       let rawUrl = document.getElementById('url').value.trim();
       try {
         const u = new URL(rawUrl);
-        if (u.pathname === '/' || u.pathname === '') {
+        if (u.pathname.replace(/\//g, '').length === 0) {
           alert('Please paste a specific product link, not the store homepage!');
           return;
         }
