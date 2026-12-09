@@ -121,8 +121,15 @@
       let rawUrl = document.getElementById('url').value.trim();
       try {
         const u = new URL(rawUrl);
-        if (u.pathname.replace(/\//g, '').length === 0) {
-          alert('Please paste a specific product link, not the store homepage!');
+        const path = u.pathname.replace(/\/+$/, '');
+        const isAmazon = u.hostname.includes('amazon.');
+        const isFlipkart = u.hostname.includes('flipkart.');
+        if (
+          path.length < 5 ||
+          (isAmazon && !/\/(dp|gp\/product)\/[A-Z0-9]{10}/i.test(path)) ||
+          (isFlipkart && !path.includes('/p/'))
+        ) {
+          alert('Please paste a valid product link (e.g. Amazon /dp/... or Flipkart /p/...).');
           return;
         }
       } catch {}
