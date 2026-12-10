@@ -150,7 +150,7 @@
         alertEmail: document.getElementById('alertEmail').value,
         currentPrice: null,
         status: 'Tracking',
-        lastChecked: new Date().toISOString().slice(0, 16).replace('T', ' ')
+        lastChecked: new Date().toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })
       };
 
       if (isLocal) {
@@ -179,6 +179,13 @@
     async function checkPrice(id) {
       if (isLocal) {
         await fetch(`/api/products/${id}/check`, { method: 'POST' });
+      } else {
+        const items = getLocalProducts();
+        const item = items.find(p => p.id === id);
+        if (item) {
+          item.lastChecked = new Date().toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' });
+          saveLocalProducts(items);
+        }
       }
       loadProducts();
     }
