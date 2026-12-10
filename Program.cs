@@ -135,31 +135,46 @@ app.MapGet("/api/products", (string? email) =>
     return Results.Ok(products);
 });
 
-app.MapPost("/api/products", async (AddProductRequest req) =>
+app.MapPost("/api/products", (AddProductRequest req) =>
 {
     var products = LoadProducts();
-    var currentPrice = await FetchPriceAsync(req.Url);
     var product = new TrackedProduct
     {
         Id = Guid.NewGuid().ToString("N")[..8],
         Name = string.IsNullOrWhiteSpace(req.Name) ? "Tracked Product" : req.Name.Trim(),
         Url = req.Url.Trim(),
         TargetPrice = req.TargetPrice,
-        CurrentPrice = currentPrice,
+        CurrentPrice = null,
         LastChecked = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
-        Status = currentPrice.HasValue && currentPrice <= req.TargetPrice ? "Alert Sent" : "Tracking",
+        Status = "Tracking",
         AlertEmail = req.AlertEmail?.Trim() ?? ""
     };
 
     products.Add(product);
     SaveProducts(products);
 
-    if (product.Status == "Alert Sent")
+    _ = Task.Run(async () =>
     {
-        await SendEmailAsync(product.AlertEmail,
-            $"Price Drop Alert: {product.Name} is now ₹{product.CurrentPrice}",
-            $"Good news!\n\n{product.Name} dropped to ₹{product.CurrentPrice} (target: ₹{product.TargetPrice}).\n\nLink: {product.Url}");
-    }
+        var price = await FetchPriceAsync(product.Url);
+        if (price.HasValue)
+        {
+            var list = LoadProducts();
+            var item = list.FirstOrDefault(p => p.Id == product.Id);
+            if (item is not null)
+            {
+                item.CurrentPrice = price.Value;
+                item.LastChecked = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+                if (price.Value <= item.TargetPrice)
+                {
+                    item.Status = "Alert Sent";
+                    await SendEmailAsync(item.AlertEmail,
+                        $"Price Drop Alert: {item.Name} is now ₹{item.CurrentPrice}",
+                        $"Good news!\n\n{item.Name} dropped to ₹{item.CurrentPrice} (target: ₹{item.TargetPrice}).\n\nLink: {item.Url}");
+                }
+                SaveProducts(list);
+            }
+        }
+    });
 
     return Results.Ok(product);
 });
