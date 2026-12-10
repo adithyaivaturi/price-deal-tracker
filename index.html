@@ -391,7 +391,7 @@
   </div>
 
   <script>
-    const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    const isLocal = !location.hostname.includes('github.io');
     const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxpzFprNKeN3s8B6HFolqL-hFapGadb_2p_GmREy-OB3Z-o4yQLK-P7EXll43GzC3uUEQ/exec';
     const PAGE_SIZE = 4;
     let currentPage = 1;
