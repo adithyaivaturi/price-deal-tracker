@@ -27,6 +27,12 @@
     .badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; }
     .badge-track { background: #dbeafe; color: #1e40af; }
     .badge-hit { background: #dcfce7; color: #166534; }
+    .table-wrap { overflow-x: auto; }
+    @media (max-width: 600px) {
+      body { padding: 12px; }
+      .grid { grid-template-columns: 1fr; }
+      .card { padding: 14px; }
+    }
   </style>
 </head>
 <body>
@@ -60,6 +66,7 @@
 
     <div class="card">
       <h3>Tracked Products</h3>
+      <div class="table-wrap">
       <table>
         <thead>
           <tr>
@@ -73,6 +80,7 @@
         </thead>
         <tbody id="productList"></tbody>
       </table>
+      </div>
     </div>
   </div>
 
