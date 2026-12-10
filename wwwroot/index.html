@@ -124,29 +124,7 @@
       localStorage.setItem('tracked_products', JSON.stringify(items));
     }
 
-    async function loadProducts() {
-      let items = [];
-      if (isLocal) {
-        const res = await fetch('/api/products');
-        items = await res.json();
-      } else {
-        items = getLocalProducts();
-        try {
-          const res = await fetch(GOOGLE_SHEET_URL);
-          const sheetRows = await res.json();
-          items = items.map(p => {
-            const match = sheetRows.find(r => r.id && r.id === p.id) || sheetRows.find(r => r.url === p.url && r.email === p.alertEmail);
-            if (match) {
-              if (match.name) p.name = match.name;
-              p.currentPrice = match.currentPrice;
-              p.status = match.status;
-            }
-            return p;
-          });
-          saveLocalProducts(items);
-        } catch {}
-      }
-
+    function renderProducts(items) {
       document.getElementById('statTotal').textContent = items.length;
       document.getElementById('statAlerts').textContent = items.filter(p => p.status === 'Alert Sent' || p.status === 'Target Reached!').length;
 
@@ -205,6 +183,34 @@
         <span class="page-info">Page ${currentPage} of ${totalPages}</span>
         <button class="btn-sm" ${currentPage === totalPages ? 'disabled' : ''} onclick="changePage(${currentPage + 1})">Next →</button>
       ` : '';
+    }
+
+    async function loadProducts(syncSheet = true) {
+      if (isLocal) {
+        const res = await fetch('/api/products');
+        renderProducts(await res.json());
+        return;
+      }
+
+      let items = getLocalProducts();
+      renderProducts(items);
+
+      if (!syncSheet) return;
+      try {
+        const res = await fetch(GOOGLE_SHEET_URL);
+        const sheetRows = await res.json();
+        items = getLocalProducts().map(p => {
+          const match = sheetRows.find(r => r.id && r.id === p.id) || sheetRows.find(r => r.url === p.url && r.email === p.alertEmail);
+          if (match) {
+            if (match.name) p.name = match.name;
+            p.currentPrice = match.currentPrice;
+            p.status = match.status;
+          }
+          return p;
+        });
+        saveLocalProducts(items);
+        renderProducts(items);
+      } catch {}
     }
 
     function changePage(page) {
@@ -303,10 +309,11 @@
     async function deleteProduct(id) {
       if (isLocal) {
         await fetch(`/api/products/${id}`, { method: 'DELETE' });
+        loadProducts();
       } else {
         saveLocalProducts(getLocalProducts().filter(p => p.id !== id));
+        loadProducts(false);
       }
-      loadProducts();
     }
 
     loadProducts();
