@@ -95,6 +95,19 @@
         items = await res.json();
       } else {
         items = getLocalProducts();
+        try {
+          const res = await fetch(GOOGLE_SHEET_URL);
+          const sheetRows = await res.json();
+          items = items.map(p => {
+            const match = sheetRows.find(r => r.url === p.url && r.email === p.alertEmail);
+            if (match) {
+              p.currentPrice = match.currentPrice;
+              p.status = match.status;
+            }
+            return p;
+          });
+          saveLocalProducts(items);
+        } catch {}
       }
       const tbody = document.getElementById('productList');
       if (!items.length) {
