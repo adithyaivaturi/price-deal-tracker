@@ -39,7 +39,11 @@ async Task<decimal?> FetchPriceAsync(string url)
 {
     try
     {
-        var html = await httpClient.GetStringAsync(url);
+        var scraperKey = Environment.GetEnvironmentVariable("SCRAPER_API_KEY") ?? "";
+        var fetchUrl = string.IsNullOrWhiteSpace(scraperKey)
+            ? url
+            : $"https://api.scraperapi.com?api_key={scraperKey}&url={Uri.EscapeDataString(url)}";
+        var html = await httpClient.GetStringAsync(fetchUrl);
         var match = Regex.Match(html, @"class=""a-price-whole""[^>]*>([0-9,]+)");
         if (match.Success && decimal.TryParse(match.Groups[1].Value.Replace(",", ""), out var amzPrice))
             return amzPrice;
@@ -251,7 +255,11 @@ class PriceCheckWorker : BackgroundService
             {
                 try
                 {
-                    var html = await _http.GetStringAsync(p.Url, stoppingToken);
+                    var scraperKey = Environment.GetEnvironmentVariable("SCRAPER_API_KEY") ?? "";
+                    var fetchUrl = string.IsNullOrWhiteSpace(scraperKey)
+                        ? p.Url
+                        : $"https://api.scraperapi.com?api_key={scraperKey}&url={Uri.EscapeDataString(p.Url)}";
+                    var html = await _http.GetStringAsync(fetchUrl, stoppingToken);
                     var match = Regex.Match(html, @"class=""a-price-whole""[^>]*>([0-9,]+)");
                     if (!match.Success) match = Regex.Match(html, @"₹\s?([0-9,]+(?:\.[0-9]{1,2})?)");
 
