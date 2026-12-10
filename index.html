@@ -43,8 +43,8 @@
     <div class="card">
       <form id="trackForm" class="grid">
         <div>
-          <label>Product Name</label>
-          <input type="text" id="name" placeholder="e.g. Sony WH-1000XM5" required />
+          <label>Product Name (Optional)</label>
+          <input type="text" id="name" placeholder="Auto-detected if left blank" />
         </div>
         <div>
           <label>Target Price (₹)</label>
@@ -122,19 +122,28 @@
         tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#6b7280;">No products tracked yet.</td></tr>';
         return;
       }
-      tbody.innerHTML = items.map(p => `
+      tbody.innerHTML = items.map(p => {
+        const dropPct = (p.currentPrice != null && p.targetPrice > 0 && p.currentPrice <= p.targetPrice)
+          ? Math.round(((p.targetPrice - p.currentPrice) / p.targetPrice) * 100)
+          : null;
+        const canRetrack = p.status === 'Alert Sent' || p.status === 'Unsubscribed';
+        return `
         <tr>
-          <td><a href="${p.url}" target="_blank">${p.name}</a></td>
+          <td><a href="${p.url}" target="_blank">${p.name || 'Product'}</a></td>
           <td>${p.currentPrice != null ? '₹' + p.currentPrice : 'N/A'}</td>
           <td>₹${p.targetPrice}</td>
-          <td><span class="badge ${p.status === 'Target Reached!' ? 'badge-hit' : 'badge-track'}">${p.status}</span></td>
+          <td>
+            <span class="badge ${p.status === 'Target Reached!' || p.status === 'Alert Sent' ? 'badge-hit' : 'badge-track'}">${p.status}</span>
+            ${dropPct !== null && dropPct > 0 ? `<span class="badge badge-hit">-${dropPct}%</span>` : ''}
+          </td>
           <td>${p.lastChecked}</td>
           <td>
             <button class="btn-sm" onclick="checkPrice('${p.id}')">Check</button>
+            ${canRetrack ? `<button class="btn-sm" style="background:#059669;" onclick="retrackProduct('${p.id}')">Re-track</button>` : ''}
             <button class="btn-sm btn-danger" onclick="deleteProduct('${p.id}')">Delete</button>
           </td>
         </tr>
-      `).join('');
+      `}).join('');
     }
 
     document.getElementById('trackForm').addEventListener('submit', async (e) => {
@@ -205,6 +214,19 @@
         const item = items.find(p => p.id === id);
         if (item) {
           item.lastChecked = new Date().toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' });
+          saveLocalProducts(items);
+        }
+      }
+      loadProducts();
+    }
+
+    async function retrackProduct(id) {
+      if (!isLocal) {
+        fetch(`${GOOGLE_SHEET_URL}?retrack=1&id=${encodeURIComponent(id)}`).catch(() => {});
+        const items = getLocalProducts();
+        const item = items.find(p => p.id === id);
+        if (item) {
+          item.status = 'Tracking';
           saveLocalProducts(items);
         }
       }
