@@ -769,26 +769,35 @@
         lastChecked: new Date().toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })
       };
 
-      if (isLocal) {
-        await fetch('/api/products', {
+      const btn = e.target.querySelector('button[type="submit"]');
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Adding...';
+      try {
+        if (isLocal) {
+          await fetch('/api/products', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+        } else {
+          const items = getLocalProducts();
+          items.push(body);
+          saveLocalProducts(items);
+        }
+
+        fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          mode: 'no-cors',
           body: JSON.stringify(body)
-        });
-      } else {
-        const items = getLocalProducts();
-        items.push(body);
-        saveLocalProducts(items);
+        }).catch(() => {});
+
+        e.target.reset();
+        loadProducts();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
       }
-
-      fetch(GOOGLE_SHEET_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        body: JSON.stringify(body)
-      }).catch(() => {});
-
-      e.target.reset();
-      loadProducts();
     });
 
     async function checkPrice(id) {
