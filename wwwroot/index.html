@@ -54,6 +54,9 @@
     .btn-danger { background: rgba(239,68,68,0.15); color: #f87171; border-color: rgba(239,68,68,0.35); }
     .btn-danger:hover { background: rgba(239,68,68,0.25); }
     .empty { grid-column: 1 / -1; text-align: center; padding: 40px; color: #64748b; background: #111827; border-radius: 14px; border: 1px dashed #334155; }
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 20px; }
+    .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .page-info { font-size: 13px; color: #94a3b8; }
 
     @media (max-width: 900px) {
       .form-grid { grid-template-columns: 1fr 1fr; }
@@ -104,11 +107,14 @@
     </div>
 
     <div id="productList" class="cards-grid"></div>
+    <div id="pagination" class="pagination"></div>
   </div>
 
   <script>
     const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxpzFprNKeN3s8B6HFolqL-hFapGadb_2p_GmREy-OB3Z-o4yQLK-P7EXll43GzC3uUEQ/exec';
+    const PAGE_SIZE = 4;
+    let currentPage = 1;
 
     function getLocalProducts() {
       return JSON.parse(localStorage.getItem('tracked_products') || '[]');
@@ -145,12 +151,19 @@
       document.getElementById('statAlerts').textContent = items.filter(p => p.status === 'Alert Sent' || p.status === 'Target Reached!').length;
 
       const list = document.getElementById('productList');
+      const pag = document.getElementById('pagination');
       if (!items.length) {
         list.innerHTML = '<div class="empty">No products tracked yet. Add one above to get started!</div>';
+        pag.innerHTML = '';
         return;
       }
 
-      list.innerHTML = [...items].reverse().map(p => {
+      const reversed = [...items].reverse();
+      const totalPages = Math.ceil(reversed.length / PAGE_SIZE);
+      if (currentPage > totalPages) currentPage = totalPages;
+      const pageItems = reversed.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+      list.innerHTML = pageItems.map(p => {
         const dropPct = (p.currentPrice != null && p.targetPrice > 0 && p.currentPrice <= p.targetPrice)
           ? Math.round(((p.targetPrice - p.currentPrice) / p.targetPrice) * 100)
           : null;
@@ -186,6 +199,17 @@
           </div>
         `;
       }).join('');
+
+      pag.innerHTML = totalPages > 1 ? `
+        <button class="btn-sm" ${currentPage === 1 ? 'disabled' : ''} onclick="changePage(${currentPage - 1})">← Prev</button>
+        <span class="page-info">Page ${currentPage} of ${totalPages}</span>
+        <button class="btn-sm" ${currentPage === totalPages ? 'disabled' : ''} onclick="changePage(${currentPage + 1})">Next →</button>
+      ` : '';
+    }
+
+    function changePage(page) {
+      currentPage = page;
+      loadProducts();
     }
 
     document.getElementById('trackForm').addEventListener('submit', async (e) => {
