@@ -78,7 +78,7 @@
       <div class="brand">
         <div class="brand-icon">🏷️</div>
         <div>
-          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v1.4</small></h1>
+          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v1.5</small></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
 
@@ -404,11 +404,17 @@
       const email = getUserEmail();
       const btn = document.getElementById('authBtn');
       const emailInput = document.getElementById('alertEmail');
+      const container = document.querySelector('.container');
+      const modal = document.getElementById('authModal');
       if (email) {
         btn.textContent = `👤 ${email.split('@')[0]} (Sign Out)`;
         if (emailInput && !emailInput.value) emailInput.value = email;
+        if (container) container.style.display = 'block';
+        if (modal) modal.style.display = 'none';
       } else {
         btn.textContent = 'Sign In';
+        if (container) container.style.display = 'none';
+        if (modal) modal.style.display = 'flex';
       }
     }
 
