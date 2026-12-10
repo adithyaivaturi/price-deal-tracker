@@ -76,8 +76,8 @@
 <body>
   <div id="authModal" class="modal-backdrop">
     <div class="modal-card">
-      <h2>Price &amp; Deal Tracker</h2>
-      <p>Sign in with your email to manage your tracked products.</p>
+      <h2 id="authTitle">Sign In</h2>
+      <p id="authSubtitle">Sign in with your email and password.</p>
       <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
         <div>
           <label>Email</label>
@@ -87,7 +87,11 @@
           <label>Password</label>
           <input type="password" id="loginPassword" placeholder="••••••••" required />
         </div>
-        <button type="submit" class="btn-primary" style="margin-top:4px;">Sign In</button>
+        <div id="authError" style="display:none; color:#f87171; font-size:12px;"></div>
+        <button type="submit" id="authSubmitBtn" class="btn-primary" style="margin-top:4px;">Sign In</button>
+        <p style="text-align:center; margin:4px 0 0; font-size:12px;">
+          <a href="#" id="authSwitchLink" onclick="switchAuthMode(event)" style="color:#60a5fa; text-decoration:none;">New here? Create an account</a>
+        </p>
       </form>
     </div>
   </div>
@@ -97,7 +101,7 @@
       <div class="brand">
         <div class="brand-icon">🏷️</div>
         <div>
-          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v1.7</small></h1>
+          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v1.8</small></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
       </div>
@@ -190,14 +194,43 @@
       updateAuthUI();
     }
 
-    document.getElementById('authForm').addEventListener('submit', (e) => {
+    let isRegisterMode = false;
+
+    function switchAuthMode(e) {
       e.preventDefault();
-      const entered = document.getElementById('loginEmail').value.trim();
-      if (entered) {
-        localStorage.setItem('user_email', entered);
-        updateAuthUI();
-        loadProducts();
+      isRegisterMode = !isRegisterMode;
+      document.getElementById('authTitle').textContent = isRegisterMode ? 'Create Account' : 'Sign In';
+      document.getElementById('authSubtitle').textContent = isRegisterMode ? 'Sign up to start tracking product prices.' : 'Sign in with your email and password.';
+      document.getElementById('authSubmitBtn').textContent = isRegisterMode ? 'Create Account' : 'Sign In';
+      document.getElementById('authSwitchLink').textContent = isRegisterMode ? 'Already have an account? Sign In' : 'New here? Create an account';
+      document.getElementById('authError').style.display = 'none';
+    }
+
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const errBox = document.getElementById('authError');
+      errBox.style.display = 'none';
+
+      if (isLocal) {
+        const endpoint = isRegisterMode ? '/api/auth/register' : '/api/auth/login';
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          errBox.textContent = data.error || (isRegisterMode ? 'Could not register.' : 'Invalid email or password.');
+          errBox.style.display = 'block';
+          return;
+        }
       }
+
+      localStorage.setItem('user_email', email);
+      updateAuthUI();
+      loadProducts();
     });
 
     function getLocalProducts() {
