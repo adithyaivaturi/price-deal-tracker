@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http;
 using System.Net.Mail;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -11,44 +13,46 @@ var app = builder.Build();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-const string DataFile = "tracked_products.json";
+const string ProductsFile = "tracked_products.json";
+const string UsersFile = "users.json";
+
 var httpClient = new HttpClient();
 httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
 
-List<TrackedProduct> LoadProducts()
-{
-    if (!File.Exists(DataFile)) return [];
-    var json = File.ReadAllText(DataFile);
-    return JsonSerializer.Deserialize<List<TrackedProduct>>(json) ?? [];
-}
+string HashPassword(string password) =>
+    Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password)));
 
-void SaveProducts(List<TrackedProduct> products)
-{
-    var json = JsonSerializer.Serialize(products, new JsonSerializerOptions { WriteIndented = true });
-    File.WriteAllText(DataFile, json);
-}
+List<UserAccount> LoadUsers() =>
+    File.Exists(UsersFile) ? (JsonSerializer.Deserialize<List<UserAccount>>(File.ReadAllText(UsersFile)) ?? []) : [];
+
+void SaveUsers(List<UserAccount> users) =>
+    File.WriteAllText(UsersFile, JsonSerializer.Serialize(users, new JsonSerializerOptions { WriteIndented = true }));
+
+List<TrackedProduct> LoadProducts() =>
+    File.Exists(ProductsFile) ? (JsonSerializer.Deserialize<List<TrackedProduct>>(File.ReadAllText(ProductsFile)) ?? []) : [];
+
+void SaveProducts(List<TrackedProduct> products) =>
+    File.WriteAllText(ProductsFile, JsonSerializer.Serialize(products, new JsonSerializerOptions { WriteIndented = true }));
 
 async Task<decimal?> FetchPriceAsync(string url)
 {
     try
     {
         var html = await httpClient.GetStringAsync(url);
-        // Match Indian Rupee prices like ₹1,499 or ₹ 1,499.00
-        var match = Regex.Match(html, @"₹\s?([0-9,]+(?:\.[0-9]{1,2})?)");
+        var match = Regex.Match(html, @"class=""a-price-whole""[^>]*>([0-9,]+)");
+        if (match.Success && decimal.TryParse(match.Groups[1].Value.Replace(",", ""), out var amzPrice))
+            return amzPrice;
+
+        match = Regex.Match(html, @"₹\s?([0-9,]+(?:\.[0-9]{1,2})?)");
         if (match.Success && decimal.TryParse(match.Groups[1].Value.Replace(",", ""), out var price))
-        {
             return price;
-        }
     }
-    catch
-    {
-        // Site may block automated requests or require JS rendering
-    }
+    catch { }
     return null;
 }
 
-async Task SendEmailAlertAsync(string toEmail, TrackedProduct product)
+async Task SendEmailAsync(string toEmail, string subject, string body)
 {
     if (string.IsNullOrWhiteSpace(toEmail)) return;
     var smtpUser = Environment.GetEnvironmentVariable("SMTP_USER") ?? "";
@@ -63,15 +67,69 @@ async Task SendEmailAlertAsync(string toEmail, TrackedProduct product)
         Credentials = new NetworkCredential(smtpUser, smtpPass),
         EnableSsl = true
     };
-    var mail = new MailMessage(smtpUser, toEmail)
-    {
-        Subject = $"Price Drop Alert: {product.Name} is now ₹{product.CurrentPrice}",
-        Body = $"Good news!\n\n{product.Name} has dropped to ₹{product.CurrentPrice} (your target: ₹{product.TargetPrice}).\n\nBuy here: {product.Url}"
-    };
-    await client.SendMailAsync(mail);
+    await client.SendMailAsync(new MailMessage(smtpUser, toEmail) { Subject = subject, Body = body });
 }
 
-app.MapGet("/api/products", () => Results.Ok(LoadProducts()));
+// --- Auth Endpoints ---
+app.MapPost("/api/auth/register", (AuthRequest req) =>
+{
+    var users = LoadUsers();
+    var email = req.Email.Trim().ToLowerInvariant();
+    if (users.Any(u => u.Email == email))
+        return Results.BadRequest(new { error = "Email already registered." });
+
+    users.Add(new UserAccount { Email = email, PasswordHash = HashPassword(req.Password) });
+    SaveUsers(users);
+    return Results.Ok(new { ok = true, email });
+});
+
+app.MapPost("/api/auth/login", (AuthRequest req) =>
+{
+    var users = LoadUsers();
+    var email = req.Email.Trim().ToLowerInvariant();
+    var user = users.FirstOrDefault(u => u.Email == email && u.PasswordHash == HashPassword(req.Password));
+    if (user is null) return Results.Unauthorized();
+    return Results.Ok(new { ok = true, email });
+});
+
+app.MapPost("/api/auth/forgot-password", async (ForgotRequest req) =>
+{
+    var users = LoadUsers();
+    var email = req.Email.Trim().ToLowerInvariant();
+    var user = users.FirstOrDefault(u => u.Email == email);
+    if (user is null) return Results.NotFound(new { error = "Email not found." });
+
+    user.ResetCode = Random.Shared.Next(100000, 999999).ToString();
+    user.ResetExpiry = DateTime.UtcNow.AddMinutes(15);
+    SaveUsers(users);
+
+    await SendEmailAsync(email, "Password Reset Code - Price & Deal Tracker",
+        $"Your password reset code is: {user.ResetCode}\n\nIt expires in 15 minutes.");
+    return Results.Ok(new { ok = true });
+});
+
+app.MapPost("/api/auth/reset-password", (ResetRequest req) =>
+{
+    var users = LoadUsers();
+    var email = req.Email.Trim().ToLowerInvariant();
+    var user = users.FirstOrDefault(u => u.Email == email && u.ResetCode == req.Code && u.ResetExpiry > DateTime.UtcNow);
+    if (user is null) return Results.BadRequest(new { error = "Invalid or expired reset code." });
+
+    user.PasswordHash = HashPassword(req.NewPassword);
+    user.ResetCode = null;
+    user.ResetExpiry = null;
+    SaveUsers(users);
+    return Results.Ok(new { ok = true });
+});
+
+// --- Product Endpoints ---
+app.MapGet("/api/products", (string? email) =>
+{
+    var products = LoadProducts();
+    if (!string.IsNullOrWhiteSpace(email))
+        products = products.Where(p => p.AlertEmail.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+    return Results.Ok(products);
+});
 
 app.MapPost("/api/products", async (AddProductRequest req) =>
 {
@@ -85,16 +143,18 @@ app.MapPost("/api/products", async (AddProductRequest req) =>
         TargetPrice = req.TargetPrice,
         CurrentPrice = currentPrice,
         LastChecked = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
-        Status = currentPrice.HasValue && currentPrice <= req.TargetPrice ? "Target Reached!" : "Tracking",
+        Status = currentPrice.HasValue && currentPrice <= req.TargetPrice ? "Alert Sent" : "Tracking",
         AlertEmail = req.AlertEmail?.Trim() ?? ""
     };
 
     products.Add(product);
     SaveProducts(products);
 
-    if (product.Status == "Target Reached!")
+    if (product.Status == "Alert Sent")
     {
-        await SendEmailAlertAsync(product.AlertEmail, product);
+        await SendEmailAsync(product.AlertEmail,
+            $"Price Drop Alert: {product.Name} is now ₹{product.CurrentPrice}",
+            $"Good news!\n\n{product.Name} dropped to ₹{product.CurrentPrice} (target: ₹{product.TargetPrice}).\n\nLink: {product.Url}");
     }
 
     return Results.Ok(product);
@@ -110,13 +170,25 @@ app.MapPost("/api/products/{id}/check", async (string id) =>
     if (price.HasValue)
     {
         product.CurrentPrice = price.Value;
-        product.Status = price.Value <= product.TargetPrice ? "Target Reached!" : "Tracking";
-        if (product.Status == "Target Reached!")
+        product.Status = price.Value <= product.TargetPrice ? "Alert Sent" : "Tracking";
+        if (product.Status == "Alert Sent")
         {
-            await SendEmailAlertAsync(product.AlertEmail, product);
+            await SendEmailAsync(product.AlertEmail,
+                $"Price Drop Alert: {product.Name} is now ₹{product.CurrentPrice}",
+                $"Good news!\n\n{product.Name} dropped to ₹{product.CurrentPrice} (target: ₹{product.TargetPrice}).\n\nLink: {product.Url}");
         }
     }
     product.LastChecked = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+    SaveProducts(products);
+    return Results.Ok(product);
+});
+
+app.MapPost("/api/products/{id}/retrack", (string id) =>
+{
+    var products = LoadProducts();
+    var product = products.FirstOrDefault(p => p.Id == id);
+    if (product is null) return Results.NotFound();
+    product.Status = "Tracking";
     SaveProducts(products);
     return Results.Ok(product);
 });
@@ -132,7 +204,18 @@ app.MapDelete("/api/products/{id}", (string id) =>
 
 app.Run();
 
+record AuthRequest(string Email, string Password);
+record ForgotRequest(string Email);
+record ResetRequest(string Email, string Code, string NewPassword);
 record AddProductRequest(string Name, string Url, decimal TargetPrice, string? AlertEmail);
+
+class UserAccount
+{
+    public string Email { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    public string? ResetCode { get; set; }
+    public DateTime? ResetExpiry { get; set; }
+}
 
 class TrackedProduct
 {
@@ -155,7 +238,7 @@ class PriceCheckWorker : BackgroundService
         _http.DefaultRequestHeaders.UserAgent.ParseAdd(
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
 
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(30));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             const string dataFile = "tracked_products.json";
@@ -164,12 +247,14 @@ class PriceCheckWorker : BackgroundService
             var products = JsonSerializer.Deserialize<List<TrackedProduct>>(File.ReadAllText(dataFile)) ?? [];
             var updated = false;
 
-            foreach (var p in products.Where(x => x.Status != "Target Reached!"))
+            foreach (var p in products.Where(x => x.Status == "Tracking"))
             {
                 try
                 {
                     var html = await _http.GetStringAsync(p.Url, stoppingToken);
-                    var match = Regex.Match(html, @"₹\s?([0-9,]+(?:\.[0-9]{1,2})?)");
+                    var match = Regex.Match(html, @"class=""a-price-whole""[^>]*>([0-9,]+)");
+                    if (!match.Success) match = Regex.Match(html, @"₹\s?([0-9,]+(?:\.[0-9]{1,2})?)");
+
                     if (match.Success && decimal.TryParse(match.Groups[1].Value.Replace(",", ""), out var price))
                     {
                         p.CurrentPrice = price;
@@ -178,7 +263,7 @@ class PriceCheckWorker : BackgroundService
 
                         if (price <= p.TargetPrice)
                         {
-                            p.Status = "Target Reached!";
+                            p.Status = "Alert Sent";
                             var smtpUser = Environment.GetEnvironmentVariable("SMTP_USER") ?? "";
                             var smtpPass = Environment.GetEnvironmentVariable("SMTP_PASS") ?? "";
                             if (!string.IsNullOrWhiteSpace(p.AlertEmail) && !string.IsNullOrWhiteSpace(smtpUser) && !string.IsNullOrWhiteSpace(smtpPass))
