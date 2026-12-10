@@ -282,6 +282,7 @@
     async function checkPrice(id) {
       if (isLocal) {
         await fetch(`/api/products/${id}/check`, { method: 'POST' });
+        loadProducts();
       } else {
         const items = getLocalProducts();
         const item = items.find(p => p.id === id);
@@ -289,8 +290,8 @@
           item.lastChecked = new Date().toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' });
           saveLocalProducts(items);
         }
+        loadProducts(false);
       }
-      loadProducts();
     }
 
     async function retrackProduct(id) {
@@ -302,8 +303,8 @@
           item.status = 'Tracking';
           saveLocalProducts(items);
         }
+        loadProducts(false);
       }
-      loadProducts();
     }
 
     async function deleteProduct(id) {
