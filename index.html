@@ -109,6 +109,7 @@
           items = items.map(p => {
             const match = sheetRows.find(r => r.id && r.id === p.id) || sheetRows.find(r => r.url === p.url && r.email === p.alertEmail);
             if (match) {
+              if (match.name) p.name = match.name;
               p.currentPrice = match.currentPrice;
               p.status = match.status;
             }
