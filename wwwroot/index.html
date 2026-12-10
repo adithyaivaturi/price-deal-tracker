@@ -123,7 +123,7 @@
         tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#6b7280;">No products tracked yet.</td></tr>';
         return;
       }
-      tbody.innerHTML = items.map(p => {
+      tbody.innerHTML = [...items].reverse().map(p => {
         const dropPct = (p.currentPrice != null && p.targetPrice > 0 && p.currentPrice <= p.targetPrice)
           ? Math.round(((p.targetPrice - p.currentPrice) / p.targetPrice) * 100)
           : null;
