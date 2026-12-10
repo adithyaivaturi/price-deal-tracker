@@ -81,7 +81,16 @@
       <div class="stats">
         <div class="stat-pill"><strong id="statTotal">0</strong> Tracked</div>
         <div class="stat-pill"><strong id="statAlerts">0</strong> Alerts Sent</div>
+        <button class="btn-sm" onclick="document.getElementById('helpBox').style.display = document.getElementById('helpBox').style.display === 'none' ? 'block' : 'none'">? How it works</button>
       </div>
+    </div>
+
+    <div id="helpBox" style="display:none; background:#111827; border:1px solid #334155; border-radius:12px; padding:14px 18px; margin-bottom:18px; font-size:13px; color:#cbd5e1; line-height:1.6;">
+      <strong>How it works:</strong><br/>
+      • <strong>Tracking:</strong> We check the price automatically and email you when it drops to or below your target.<br/>
+      • <strong>Alert Sent:</strong> Email was sent! Click <strong>Re-track</strong> if you want to watch for another price drop.<br/>
+      • <strong>Unsubscribed:</strong> You will <strong>not</strong> receive emails even if the price drops (click <strong>Re-track</strong> to resume).<br/>
+      • <strong>Check / Delete:</strong> <strong>Check</strong> syncs the latest price; <strong>Delete</strong> removes the card from your list.
     </div>
 
     <div class="form-card">
