@@ -115,6 +115,15 @@
       </form>
     </div>
 
+    <div style="display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
+      <input type="text" id="searchBox" placeholder="🔍 Search products..." style="flex:1; min-width:180px;" oninput="currentPage=1; loadProducts(false)" />
+      <select id="statusFilter" onchange="currentPage=1; loadProducts(false)" style="padding:10px 12px; background:#0f172a; border:1px solid #334155; border-radius:8px; color:#f8fafc; font-size:14px;">
+        <option value="ALL">All Status</option>
+        <option value="Tracking">Tracking</option>
+        <option value="Alert Sent">Alert Sent</option>
+        <option value="Unsubscribed">Unsubscribed</option>
+      </select>
+    </div>
     <div id="productList" class="cards-grid"></div>
     <div id="pagination" class="pagination"></div>
     <p style="text-align:center; font-size:12px; color:#64748b; margin-top:24px;">
@@ -144,16 +153,22 @@
 
       const list = document.getElementById('productList');
       const pag = document.getElementById('pagination');
-      if (!items.length) {
-        list.innerHTML = '<div class="empty">No products tracked yet. Add one above to get started!</div>';
+      const query = (document.getElementById('searchBox')?.value || '').toLowerCase();
+      const statusF = document.getElementById('statusFilter')?.value || 'ALL';
+      const filtered = [...items].reverse().filter(p =>
+        (!query || (p.name || '').toLowerCase().includes(query)) &&
+        (statusF === 'ALL' || p.status === statusF)
+      );
+
+      if (!filtered.length) {
+        list.innerHTML = '<div class="empty">No matching products found.</div>';
         pag.innerHTML = '';
         return;
       }
 
-      const reversed = [...items].reverse();
-      const totalPages = Math.ceil(reversed.length / PAGE_SIZE);
+      const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
       if (currentPage > totalPages) currentPage = totalPages;
-      const pageItems = reversed.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+      const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
       list.innerHTML = pageItems.map(p => {
         const dropPct = (p.currentPrice != null && p.targetPrice > 0 && p.currentPrice <= p.targetPrice)
