@@ -57,6 +57,10 @@
     .pagination { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 20px; }
     .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
     .page-info { font-size: 13px; color: #94a3b8; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 50; align-items: center; justify-content: center; padding: 16px; }
+    .modal-card { background: #111827; border: 1px solid #1e3a8a; border-radius: 16px; padding: 24px; width: 100%; max-width: 380px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+    .modal-card h2 { margin: 0 0 6px; font-size: 20px; }
+    .modal-card p { margin: 0 0 16px; font-size: 13px; color: #94a3b8; }
 
     @media (max-width: 900px) {
       .form-grid { grid-template-columns: 1fr 1fr; }
@@ -77,14 +81,98 @@
           <h1>Price &amp; Deal <span>Tracker</span></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
       </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
       <div class="stats">
         <div class="stat-pill"><strong id="statTotal">0</strong> Tracked</div>
         <div class="stat-pill"><strong id="statAlerts">0</strong> Alerts Sent</div>
         <button class="btn-sm" onclick="document.getElementById('helpBox').style.display = document.getElementById('helpBox').style.display === 'none' ? 'block' : 'none'">? How it works</button>
         <button class="btn-sm" id="authBtn" onclick="toggleLogin()">Sign In</button>
       </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
     </div>
+  </div>
+    </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
     <div id="helpBox" style="display:none; background:#111827; border:1px solid #334155; border-radius:12px; padding:14px 18px; margin-bottom:18px; font-size:13px; color:#cbd5e1; line-height:1.6;">
       <strong>How it works:</strong><br/>
@@ -94,27 +182,153 @@
       • <strong>Check / Delete:</strong> <strong>Check</strong> syncs the latest price; <strong>Delete</strong> removes the card from your list.
     </div>
 
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
     <div class="form-card">
       <form id="trackForm" class="form-grid">
         <div>
           <label>Product Name</label>
           <input type="text" id="name" placeholder="e.g. Sony Headphones" required />
         </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
         <div>
           <label>Target Price (₹)</label>
           <input type="number" id="targetPrice" placeholder="e.g. 200" required />
         </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
         <div>
           <label>Product Link</label>
           <input type="url" id="url" placeholder="https://www.amazon.in/..." required />
         </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
         <div>
           <label>Alert Email</label>
           <input type="email" id="alertEmail" placeholder="you@gmail.com" required />
         </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
         <button type="submit" class="btn-primary">+ Track Product</button>
       </form>
     </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
     <div style="display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
       <input type="text" id="searchBox" placeholder="🔍 Search products..." style="flex:1; min-width:180px;" oninput="currentPage=1; loadProducts(false)" />
@@ -125,6 +339,27 @@
         <option value="Unsubscribed">Unsubscribed</option>
       </select>
     </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
     <div id="productList" class="cards-grid"></div>
     <div id="pagination" class="pagination"></div>
     <p style="text-align:center; font-size:12px; color:#64748b; margin-top:24px;">
@@ -132,6 +367,27 @@
       <strong>Re-track:</strong> Resumes alerts after Alert Sent / Unsubscribed &nbsp;|&nbsp;
       <strong>Delete:</strong> Removes the product from your list
     </p>
+  </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script>
@@ -163,14 +419,24 @@
         updateAuthUI();
         loadProducts();
       } else {
-        const entered = prompt('Enter your email to sync your tracked products across devices:');
-        if (entered && entered.includes('@')) {
-          localStorage.setItem('user_email', entered.trim());
-          updateAuthUI();
-          loadProducts();
-        }
+        document.getElementById('authModal').style.display = 'flex';
       }
     }
+
+    function closeAuthModal() {
+      document.getElementById('authModal').style.display = 'none';
+    }
+
+    document.getElementById('authForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const entered = document.getElementById('loginEmail').value.trim();
+      if (entered) {
+        localStorage.setItem('user_email', entered);
+        closeAuthModal();
+        updateAuthUI();
+        loadProducts();
+      }
+    });
 
     function getLocalProducts() {
       return JSON.parse(localStorage.getItem('tracked_products') || '[]');
@@ -217,17 +483,122 @@
                 <span class="badge ${isHit ? 'badge-hit' : 'badge-track'}">${p.status}</span>
                 ${dropPct !== null && dropPct > 0 ? `<span class="badge badge-hit">-${dropPct}%</span>` : ''}
               </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
             </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
             <div class="prices">
               <div class="price-box">
                 <small>Current Price</small>
                 <div class="price-current">${p.currentPrice != null ? '₹' + p.currentPrice : 'N/A'}</div>
               </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
               <div class="price-box">
                 <small>Target Price</small>
                 <div class="price-target">₹${p.targetPrice}</div>
               </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
             </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
             <div class="card-footer">
               <span class="last-checked">Checked: ${p.lastChecked}</span>
               <div class="actions">
@@ -235,8 +606,71 @@
                 ${canRetrack ? `<button class="btn-sm btn-retrack" onclick="retrackProduct('${p.id}')">Re-track</button>` : ''}
                 <button class="btn-sm btn-danger" onclick="deleteProduct('${p.id}')">Delete</button>
               </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
             </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
           </div>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>Sign In</h2>
+      <p>Enter your email to sync your tracked products across devices.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Sign In</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
         `;
       }).join('');
 
