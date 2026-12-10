@@ -82,6 +82,7 @@
         <div class="stat-pill"><strong id="statTotal">0</strong> Tracked</div>
         <div class="stat-pill"><strong id="statAlerts">0</strong> Alerts Sent</div>
         <button class="btn-sm" onclick="document.getElementById('helpBox').style.display = document.getElementById('helpBox').style.display === 'none' ? 'block' : 'none'">? How it works</button>
+        <button class="btn-sm" id="authBtn" onclick="toggleLogin()">Sign In</button>
       </div>
     </div>
 
@@ -138,6 +139,38 @@
     const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxpzFprNKeN3s8B6HFolqL-hFapGadb_2p_GmREy-OB3Z-o4yQLK-P7EXll43GzC3uUEQ/exec';
     const PAGE_SIZE = 4;
     let currentPage = 1;
+
+    function getUserEmail() {
+      return localStorage.getItem('user_email') || '';
+    }
+
+    function updateAuthUI() {
+      const email = getUserEmail();
+      const btn = document.getElementById('authBtn');
+      const emailInput = document.getElementById('alertEmail');
+      if (email) {
+        btn.textContent = `👤 ${email.split('@')[0]} (Sign Out)`;
+        if (emailInput && !emailInput.value) emailInput.value = email;
+      } else {
+        btn.textContent = 'Sign In';
+      }
+    }
+
+    function toggleLogin() {
+      const current = getUserEmail();
+      if (current) {
+        localStorage.removeItem('user_email');
+        updateAuthUI();
+        loadProducts();
+      } else {
+        const entered = prompt('Enter your email to sync your tracked products across devices:');
+        if (entered && entered.includes('@')) {
+          localStorage.setItem('user_email', entered.trim());
+          updateAuthUI();
+          loadProducts();
+        }
+      }
+    }
 
     function getLocalProducts() {
       return JSON.parse(localStorage.getItem('tracked_products') || '[]');
@@ -228,15 +261,31 @@
       try {
         const res = await fetch(GOOGLE_SHEET_URL);
         const sheetRows = await res.json();
-        items = getLocalProducts().map(p => {
-          const match = sheetRows.find(r => r.id && r.id === p.id) || sheetRows.find(r => r.url === p.url && r.email === p.alertEmail);
-          if (match) {
-            if (match.name) p.name = match.name;
-            p.currentPrice = match.currentPrice;
-            p.status = match.status;
-          }
-          return p;
-        });
+        const userEmail = getUserEmail();
+        if (userEmail) {
+          const myRows = sheetRows.filter(r => r.email && r.email.toLowerCase() === userEmail.toLowerCase());
+          const localMap = new Map(getLocalProducts().map(p => [p.id, p]));
+          items = myRows.map(r => ({
+            id: r.id || Math.random().toString(36).slice(2, 10),
+            name: r.name,
+            url: r.url,
+            targetPrice: r.targetPrice,
+            alertEmail: r.email,
+            currentPrice: r.currentPrice,
+            status: r.status,
+            lastChecked: localMap.get(r.id)?.lastChecked || 'Synced'
+          }));
+        } else {
+          items = getLocalProducts().map(p => {
+            const match = sheetRows.find(r => r.id && r.id === p.id) || sheetRows.find(r => r.url === p.url && r.email === p.alertEmail);
+            if (match) {
+              if (match.name) p.name = match.name;
+              p.currentPrice = match.currentPrice;
+              p.status = match.status;
+            }
+            return p;
+          });
+        }
         saveLocalProducts(items);
         renderProducts(items);
       } catch {}
@@ -346,6 +395,7 @@
       }
     }
 
+    updateAuthUI();
     loadProducts();
     setInterval(loadProducts, 60000);
   </script>
