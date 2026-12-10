@@ -78,7 +78,7 @@
       <div class="brand">
         <div class="brand-icon">🏷️</div>
         <div>
-          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v1.2</small></h1>
+          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v1.3</small></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
 
@@ -204,7 +204,7 @@
   </div>
 
     <div class="form-card">
-      <form id="trackForm" class="form-grid">
+      <form id="trackForm" class="form-grid" onsubmit="event.preventDefault(); handleTrackSubmit();">
         <div>
           <label>Product Name</label>
           <input type="text" id="name" placeholder="e.g. Sony Headphones" required />
@@ -305,7 +305,7 @@
       </form>
     </div>
   </div>
-        <button type="submit" class="btn-primary">+ Track Product</button>
+        <button type="button" id="trackBtn" onclick="handleTrackSubmit()" class="btn-primary">+ Track Product</button>
       </form>
     </div>
 
@@ -730,8 +730,9 @@
       loadProducts();
     }
 
-    document.getElementById('trackForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
+    async function handleTrackSubmit() {
+      const form = document.getElementById('trackForm');
+      if (!form.reportValidity()) return;
       let rawUrl = document.getElementById('url').value.trim();
       try {
         const u = new URL(rawUrl);
@@ -769,7 +770,7 @@
         lastChecked: new Date().toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })
       };
 
-      const btn = e.target.querySelector('button[type="submit"]');
+      const btn = document.getElementById('trackBtn');
       const origText = btn.textContent;
       btn.disabled = true;
       btn.textContent = 'Adding...';
@@ -792,13 +793,13 @@
           body: JSON.stringify(body)
         }).catch(() => {});
 
-        e.target.reset();
+        form.reset();
         loadProducts();
       } finally {
         btn.disabled = false;
         btn.textContent = origText;
       }
-    });
+    }
 
     async function checkPrice(id) {
       if (isLocal) {
