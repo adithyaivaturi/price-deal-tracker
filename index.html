@@ -7,81 +7,103 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M18 22h28l-3 24H21L18 22zm8-4a6 6 0 0 1 12 0' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; padding: 24px; background: #f4f6f9; color: #1f2937; }
-    .container { max-width: 900px; margin: 0 auto; }
-    h1 { margin-bottom: 6px; color: #111827; }
-    .subtitle { color: #6b7280; margin-bottom: 24px; }
-    .card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 24px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .full { grid-column: 1 / -1; }
-    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #374151; }
-    input { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
-    button { background: #2563eb; color: #fff; border: none; padding: 10px 18px; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
-    button:hover { background: #1d4ed8; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; }
-    .btn-danger { background: #dc2626; }
-    .btn-danger:hover { background: #b91c1c; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
-    th { color: #6b7280; font-weight: 600; }
-    .badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; }
-    .badge-track { background: #dbeafe; color: #1e40af; }
-    .badge-hit { background: #dcfce7; color: #166534; }
-    .table-wrap { overflow-x: auto; }
-    @media (max-width: 600px) {
-      body { padding: 12px; }
-      .grid { grid-template-columns: 1fr; }
-      .card { padding: 14px; }
+    body { margin: 0; padding: 24px; background: #0b1120; color: #f1f5f9; min-height: 100vh; }
+    .container { max-width: 1050px; margin: 0 auto; }
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon { width: 42px; height: 42px; border-radius: 10px; background: linear-gradient(135deg, #2563eb, #1d4ed8); display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 14px rgba(37,99,235,0.4); }
+    h1 { margin: 0; font-size: 24px; font-weight: 700; }
+    h1 span { color: #34d399; }
+    .subtitle { color: #94a3b8; font-size: 13px; margin-top: 2px; }
+    .stats { display: flex; gap: 12px; font-size: 13px; color: #94a3b8; }
+    .stat-pill { background: #1e293b; border: 1px solid #334155; padding: 6px 12px; border-radius: 20px; }
+    .stat-pill strong { color: #f8fafc; }
+
+    .form-card { background: #111827; border: 1px solid #1e3a8a; border-radius: 14px; padding: 18px; margin-bottom: 24px; box-shadow: 0 0 24px rgba(37,99,235,0.12); }
+    .form-grid { display: grid; grid-template-columns: 1.2fr 0.8fr 1.6fr 1.2fr auto; gap: 12px; align-items: end; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #cbd5e1; }
+    input { width: 100%; padding: 10px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; font-size: 14px; color: #f8fafc; outline: none; }
+    input:focus { border-color: #3b82f6; }
+    input::placeholder { color: #64748b; }
+    .btn-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; height: 40px; }
+    .btn-primary:hover { filter: brightness(1.1); }
+
+    .cards-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .product-card { background: #111827; border: 1px solid #1e293b; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; transition: border-color 0.2s; }
+    .product-card:hover { border-color: #334155; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .product-title { font-size: 16px; font-weight: 600; color: #f8fafc; text-decoration: none; line-height: 1.3; word-break: break-word; }
+    .product-title:hover { color: #60a5fa; }
+    .badges { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+    .badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+    .badge-track { background: rgba(59,130,246,0.18); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
+    .badge-hit { background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+
+    .prices { display: flex; align-items: baseline; gap: 24px; padding: 10px 0; border-top: 1px solid #1e293b; border-bottom: 1px solid #1e293b; }
+    .price-box small { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 2px; }
+    .price-current { font-size: 22px; font-weight: 700; color: #f8fafc; }
+    .price-target { font-size: 20px; font-weight: 700; color: #34d399; }
+
+    .card-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .last-checked { font-size: 12px; color: #64748b; }
+    .actions { display: flex; gap: 6px; }
+    .btn-sm { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-sm:hover { background: #334155; }
+    .btn-retrack { background: rgba(16,185,129,0.15); color: #34d399; border-color: rgba(16,185,129,0.35); }
+    .btn-retrack:hover { background: rgba(16,185,129,0.25); }
+    .btn-danger { background: rgba(239,68,68,0.15); color: #f87171; border-color: rgba(239,68,68,0.35); }
+    .btn-danger:hover { background: rgba(239,68,68,0.25); }
+    .empty { grid-column: 1 / -1; text-align: center; padding: 40px; color: #64748b; background: #111827; border-radius: 14px; border: 1px dashed #334155; }
+
+    @media (max-width: 900px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .btn-primary { grid-column: 1 / -1; }
+    }
+    @media (max-width: 650px) {
+      body { padding: 14px; }
+      .form-grid, .cards-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>🛒 Price & Deal Tracker</h1>
-    <p class="subtitle">Paste any product link, set your target price (₹), and get Email alerts when the price drops.</p>
+    <div class="header">
+      <div class="brand">
+        <div class="brand-icon">🏷️</div>
+        <div>
+          <h1>Price &amp; Deal <span>Tracker</span></h1>
+          <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat-pill"><strong id="statTotal">0</strong> Tracked</div>
+        <div class="stat-pill"><strong id="statAlerts">0</strong> Alerts Sent</div>
+      </div>
+    </div>
 
-    <div class="card">
-      <form id="trackForm" class="grid">
+    <div class="form-card">
+      <form id="trackForm" class="form-grid">
         <div>
           <label>Product Name</label>
-          <input type="text" id="name" placeholder="e.g. Sony WH-1000XM5" required />
+          <input type="text" id="name" placeholder="e.g. Sony Headphones" required />
         </div>
         <div>
           <label>Target Price (₹)</label>
-          <input type="number" id="targetPrice" placeholder="e.g. 20000" required />
+          <input type="number" id="targetPrice" placeholder="e.g. 200" required />
         </div>
-        <div class="full">
-          <label>Product Link (Amazon / Flipkart / Any Store)</label>
+        <div>
+          <label>Product Link</label>
           <input type="url" id="url" placeholder="https://www.amazon.in/..." required />
         </div>
-        <div class="full">
+        <div>
           <label>Alert Email</label>
-          <input type="email" id="alertEmail" placeholder="e.g. you@gmail.com" required />
+          <input type="email" id="alertEmail" placeholder="you@gmail.com" required />
         </div>
-        <div class="full">
-          <button type="submit">Track Product</button>
-        </div>
+        <button type="submit" class="btn-primary">+ Track Product</button>
       </form>
     </div>
 
-    <div class="card">
-      <h3>Tracked Products</h3>
-      <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>Current</th>
-            <th>Target</th>
-            <th>Status</th>
-            <th>Last Checked</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="productList"></tbody>
-      </table>
-      </div>
-    </div>
+    <div id="productList" class="cards-grid"></div>
   </div>
 
   <script>
@@ -118,33 +140,52 @@
           saveLocalProducts(items);
         } catch {}
       }
-      const tbody = document.getElementById('productList');
+
+      document.getElementById('statTotal').textContent = items.length;
+      document.getElementById('statAlerts').textContent = items.filter(p => p.status === 'Alert Sent' || p.status === 'Target Reached!').length;
+
+      const list = document.getElementById('productList');
       if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#6b7280;">No products tracked yet.</td></tr>';
+        list.innerHTML = '<div class="empty">No products tracked yet. Add one above to get started!</div>';
         return;
       }
-      tbody.innerHTML = [...items].reverse().map(p => {
+
+      list.innerHTML = [...items].reverse().map(p => {
         const dropPct = (p.currentPrice != null && p.targetPrice > 0 && p.currentPrice <= p.targetPrice)
           ? Math.round(((p.targetPrice - p.currentPrice) / p.targetPrice) * 100)
           : null;
         const canRetrack = p.status === 'Alert Sent' || p.status === 'Unsubscribed';
+        const isHit = p.status === 'Target Reached!' || p.status === 'Alert Sent';
         return `
-        <tr>
-          <td><a href="${p.url}" target="_blank">${p.name || 'Product'}</a></td>
-          <td>${p.currentPrice != null ? '₹' + p.currentPrice : 'N/A'}</td>
-          <td>₹${p.targetPrice}</td>
-          <td>
-            <span class="badge ${p.status === 'Target Reached!' || p.status === 'Alert Sent' ? 'badge-hit' : 'badge-track'}">${p.status}</span>
-            ${dropPct !== null && dropPct > 0 ? `<span class="badge badge-hit">-${dropPct}%</span>` : ''}
-          </td>
-          <td>${p.lastChecked}</td>
-          <td>
-            <button class="btn-sm" onclick="checkPrice('${p.id}')">Check</button>
-            ${canRetrack ? `<button class="btn-sm" style="background:#059669;" onclick="retrackProduct('${p.id}')">Re-track</button>` : ''}
-            <button class="btn-sm btn-danger" onclick="deleteProduct('${p.id}')">Delete</button>
-          </td>
-        </tr>
-      `}).join('');
+          <div class="product-card">
+            <div class="card-top">
+              <a class="product-title" href="${p.url}" target="_blank">${p.name || 'Product'}</a>
+              <div class="badges">
+                <span class="badge ${isHit ? 'badge-hit' : 'badge-track'}">${p.status}</span>
+                ${dropPct !== null && dropPct > 0 ? `<span class="badge badge-hit">-${dropPct}%</span>` : ''}
+              </div>
+            </div>
+            <div class="prices">
+              <div class="price-box">
+                <small>Current Price</small>
+                <div class="price-current">${p.currentPrice != null ? '₹' + p.currentPrice : 'N/A'}</div>
+              </div>
+              <div class="price-box">
+                <small>Target Price</small>
+                <div class="price-target">₹${p.targetPrice}</div>
+              </div>
+            </div>
+            <div class="card-footer">
+              <span class="last-checked">Checked: ${p.lastChecked}</span>
+              <div class="actions">
+                <button class="btn-sm" onclick="checkPrice('${p.id}')">Check</button>
+                ${canRetrack ? `<button class="btn-sm btn-retrack" onclick="retrackProduct('${p.id}')">Re-track</button>` : ''}
+                <button class="btn-sm btn-danger" onclick="deleteProduct('${p.id}')">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     document.getElementById('trackForm').addEventListener('submit', async (e) => {
@@ -164,6 +205,7 @@
           return;
         }
       } catch {}
+
       const amazonMatch = rawUrl.match(/amazon\.in\/(?:.*\/)?dp\/([A-Z0-9]{10})/i);
       if (amazonMatch) {
         rawUrl = `https://www.amazon.in/dp/${amazonMatch[1]}`;
@@ -173,6 +215,7 @@
           rawUrl = u.origin + u.pathname;
         } catch {}
       }
+
       const body = {
         id: Math.random().toString(36).slice(2, 10),
         name: document.getElementById('name').value,
@@ -196,7 +239,6 @@
         saveLocalProducts(items);
       }
 
-      // Also send to Google Sheet
       fetch(GOOGLE_SHEET_URL, {
         method: 'POST',
         mode: 'no-cors',
@@ -244,7 +286,6 @@
     }
 
     loadProducts();
-    // Auto-refresh data every 1 minute (60,000 ms)
     setInterval(loadProducts, 60000);
   </script>
 </body>
