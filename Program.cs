@@ -44,10 +44,17 @@ async Task<decimal?> FetchPriceAsync(string url)
             ? url
             : $"https://api.scraperapi.com?api_key={scraperKey}&url={Uri.EscapeDataString(url)}";
         var html = await httpClient.GetStringAsync(fetchUrl);
+        // 1. Amazon's main price
         var match = Regex.Match(html, @"class=""a-price-whole""[^>]*>([0-9,]+)");
         if (match.Success && decimal.TryParse(match.Groups[1].Value.Replace(",", ""), out var amzPrice))
             return amzPrice;
 
+        // 2. JSON-LD structured product price (Flipkart, Myntra, etc.)
+        match = Regex.Match(html, @"""price""\s*:\s*""?([0-9]+(?:\.[0-9]{1,2})?)""?");
+        if (match.Success && decimal.TryParse(match.Groups[1].Value, out var jsonPrice))
+            return jsonPrice;
+
+        // 3. Fallback: first ₹ price
         match = Regex.Match(html, @"₹\s?([0-9,]+(?:\.[0-9]{1,2})?)");
         if (match.Success && decimal.TryParse(match.Groups[1].Value.Replace(",", ""), out var price))
             return price;
