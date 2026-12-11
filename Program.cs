@@ -117,7 +117,7 @@ async Task SendEmailAsync(string toEmail, string subject, string body)
     var smtpHost = Environment.GetEnvironmentVariable("SMTP_HOST") ?? "smtp.gmail.com";
     var smtpPort = int.TryParse(Environment.GetEnvironmentVariable("SMTP_PORT"), out var p) ? p : 587;
 
-    using var client = new SmtpClient(smtpHost, p: smtpPort)
+    using var client = new SmtpClient(smtpHost, smtpPort)
     {
         Credentials = new NetworkCredential(smtpUser, smtpPass),
         EnableSsl = true
