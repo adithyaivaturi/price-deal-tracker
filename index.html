@@ -101,7 +101,7 @@
       <div class="brand">
         <div class="brand-icon">🏷️</div>
         <div>
-          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.0</small></h1>
+          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.1</small></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
       </div>
@@ -385,6 +385,7 @@
         url: rawUrl,
         targetPrice: parseFloat(document.getElementById('targetPrice').value),
         alertEmail: document.getElementById('alertEmail').value,
+        ownerEmail: getUserEmail(),
         currentPrice: null,
         status: 'Tracking',
         lastChecked: new Date().toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })

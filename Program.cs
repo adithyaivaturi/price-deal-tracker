@@ -158,7 +158,9 @@ app.MapGet("/api/products", (string? email) =>
 {
     var products = LoadProducts();
     if (!string.IsNullOrWhiteSpace(email))
-        products = products.Where(p => p.AlertEmail.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        products = products.Where(p =>
+            (string.IsNullOrWhiteSpace(p.OwnerEmail) ? p.AlertEmail : p.OwnerEmail)
+            .Equals(email.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
     return Results.Ok(products);
 });
 
@@ -174,7 +176,8 @@ app.MapPost("/api/products", (AddProductRequest req) =>
         CurrentPrice = null,
         LastChecked = NowIst(),
         Status = "Tracking",
-        AlertEmail = req.AlertEmail?.Trim() ?? ""
+        AlertEmail = req.AlertEmail?.Trim() ?? "",
+        OwnerEmail = req.OwnerEmail?.Trim() ?? ""
     };
 
     products.Add(product);
@@ -253,7 +256,7 @@ app.Run();
 record AuthRequest(string Email, string Password);
 record ForgotRequest(string Email);
 record ResetRequest(string Email, string Code, string NewPassword);
-record AddProductRequest(string Name, string Url, decimal TargetPrice, string? AlertEmail);
+record AddProductRequest(string Name, string Url, decimal TargetPrice, string? AlertEmail, string? OwnerEmail);
 
 class UserAccount
 {
@@ -273,6 +276,7 @@ class TrackedProduct
     public string LastChecked { get; set; } = "";
     public string Status { get; set; } = "Tracking";
     public string AlertEmail { get; set; } = "";
+    public string OwnerEmail { get; set; } = "";
 }
 
 class PriceCheckWorker : BackgroundService
