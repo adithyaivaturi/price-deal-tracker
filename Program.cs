@@ -20,6 +20,8 @@ var httpClient = new HttpClient();
 httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
 
+string NowIst() => DateTime.UtcNow.AddHours(5).AddMinutes(30).ToString("yyyy-MM-dd HH:mm");
+
 string HashPassword(string password) =>
     Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password)));
 
@@ -152,7 +154,7 @@ app.MapPost("/api/products", (AddProductRequest req) =>
         Url = req.Url.Trim(),
         TargetPrice = req.TargetPrice,
         CurrentPrice = null,
-        LastChecked = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+        LastChecked = NowIst(),
         Status = "Tracking",
         AlertEmail = req.AlertEmail?.Trim() ?? ""
     };
@@ -170,7 +172,7 @@ app.MapPost("/api/products", (AddProductRequest req) =>
             if (item is not null)
             {
                 item.CurrentPrice = price.Value;
-                item.LastChecked = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+                item.LastChecked = NowIst();
                 if (price.Value <= item.TargetPrice)
                 {
                     item.Status = "Alert Sent";
@@ -204,7 +206,7 @@ app.MapPost("/api/products/{id}/check", async (string id) =>
                 $"Good news!\n\n{product.Name} dropped to ₹{product.CurrentPrice} (target: ₹{product.TargetPrice}).\n\nLink: {product.Url}");
         }
     }
-    product.LastChecked = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+    product.LastChecked = NowIst();
     SaveProducts(products);
     return Results.Ok(product);
 });
@@ -288,7 +290,7 @@ class PriceCheckWorker : BackgroundService
                     if (match.Success && decimal.TryParse(match.Groups[1].Value.Replace(",", ""), out var price))
                     {
                         p.CurrentPrice = price;
-                        p.LastChecked = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+                        p.LastChecked = DateTime.UtcNow.AddHours(5).AddMinutes(30).ToString("yyyy-MM-dd HH:mm");
                         updated = true;
 
                         if (price <= p.TargetPrice)
