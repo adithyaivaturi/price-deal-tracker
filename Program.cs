@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHostedService<PriceCheckWorker>();
@@ -13,8 +14,8 @@ var app = builder.Build();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-const string ProductsFile = "tracked_products.json";
-const string UsersFile = "users.json";
+var connString = BuildNpgsqlConnectionString(Environment.GetEnvironmentVariable("DATABASE_URL") ?? "");
+await EnsureTablesAsync(connString);
 
 var httpClient = new HttpClient();
 httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(
@@ -25,17 +26,43 @@ string NowIst() => DateTime.UtcNow.AddHours(5).AddMinutes(30).ToString("yyyy-MM-
 string HashPassword(string password) =>
     Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password)));
 
-List<UserAccount> LoadUsers() =>
-    File.Exists(UsersFile) ? (JsonSerializer.Deserialize<List<UserAccount>>(File.ReadAllText(UsersFile)) ?? []) : [];
+static string BuildNpgsqlConnectionString(string url)
+{
+    if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("postgres", StringComparison.OrdinalIgnoreCase))
+        return url;
+    var uri = new Uri(url);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    var db = uri.AbsolutePath.TrimStart('/');
+    return $"Host={uri.Host};Port={(uri.Port > 0 ? uri.Port : 5432)};Database={db};Username={Uri.UnescapeDataString(userInfo[0])};Password={Uri.UnescapeDataString(userInfo[1])};SSL Mode=Require;Trust Server Certificate=true";
+}
 
-void SaveUsers(List<UserAccount> users) =>
-    File.WriteAllText(UsersFile, JsonSerializer.Serialize(users, new JsonSerializerOptions { WriteIndented = true }));
-
-List<TrackedProduct> LoadProducts() =>
-    File.Exists(ProductsFile) ? (JsonSerializer.Deserialize<List<TrackedProduct>>(File.ReadAllText(ProductsFile)) ?? []) : [];
-
-void SaveProducts(List<TrackedProduct> products) =>
-    File.WriteAllText(ProductsFile, JsonSerializer.Serialize(products, new JsonSerializerOptions { WriteIndented = true }));
+static async Task EnsureTablesAsync(string cs)
+{
+    if (string.IsNullOrWhiteSpace(cs)) return;
+    await using var conn = new NpgsqlConnection(cs);
+    await conn.OpenAsync();
+    await using var cmd = conn.CreateCommand();
+    cmd.CommandText = """
+        CREATE TABLE IF NOT EXISTS users (
+            email TEXT PRIMARY KEY,
+            password_hash TEXT NOT NULL,
+            reset_code TEXT,
+            reset_expiry TIMESTAMPTZ
+        );
+        CREATE TABLE IF NOT EXISTS tracked_products (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            url TEXT NOT NULL,
+            target_price NUMERIC NOT NULL,
+            current_price NUMERIC,
+            last_checked TEXT NOT NULL,
+            status TEXT NOT NULL,
+            alert_email TEXT NOT NULL,
+            owner_email TEXT NOT NULL DEFAULT ''
+        );
+    """;
+    await cmd.ExecuteNonQueryAsync();
+}
 
 async Task<decimal?> FetchPriceAsync(string url, bool allowSheetFallback = true)
 {
@@ -46,24 +73,21 @@ async Task<decimal?> FetchPriceAsync(string url, bool allowSheetFallback = true)
             ? url
             : $"https://api.scraperapi.com?api_key={scraperKey}&url={Uri.EscapeDataString(url)}";
         var html = await httpClient.GetStringAsync(fetchUrl);
-        // 1. Amazon's main price
+
         var match = Regex.Match(html, @"class=""a-price-whole""[^>]*>([0-9,]+)");
         if (match.Success && decimal.TryParse(match.Groups[1].Value.Replace(",", ""), out var amzPrice))
             return amzPrice;
 
-        // 2. JSON-LD structured product price (Flipkart, Myntra, etc.)
         match = Regex.Match(html, @"""price""\s*:\s*""?([0-9]+(?:\.[0-9]{1,2})?)""?");
         if (match.Success && decimal.TryParse(match.Groups[1].Value, out var jsonPrice))
             return jsonPrice;
 
-        // 3. Fallback: first ₹ price
         match = Regex.Match(html, @"₹\s?([0-9,]+(?:\.[0-9]{1,2})?)");
         if (match.Success && decimal.TryParse(match.Groups[1].Value.Replace(",", ""), out var price))
             return price;
     }
     catch { }
 
-    // 4. Fallback: read latest price from Google Sheet Web App (only if no price yet)
     if (!allowSheetFallback) return null;
     try
     {
@@ -93,7 +117,7 @@ async Task SendEmailAsync(string toEmail, string subject, string body)
     var smtpHost = Environment.GetEnvironmentVariable("SMTP_HOST") ?? "smtp.gmail.com";
     var smtpPort = int.TryParse(Environment.GetEnvironmentVariable("SMTP_PORT"), out var p) ? p : 587;
 
-    using var client = new SmtpClient(smtpHost, smtpPort)
+    using var client = new SmtpClient(smtpHost, p: smtpPort)
     {
         Credentials = new NetworkCredential(smtpUser, smtpPass),
         EnableSsl = true
@@ -102,71 +126,100 @@ async Task SendEmailAsync(string toEmail, string subject, string body)
 }
 
 // --- Auth Endpoints ---
-app.MapPost("/api/auth/register", (AuthRequest req) =>
+app.MapPost("/api/auth/register", async (AuthRequest req) =>
 {
-    var users = LoadUsers();
     var email = req.Email.Trim().ToLowerInvariant();
-    if (users.Any(u => u.Email == email))
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+
+    await using var check = new NpgsqlCommand("SELECT 1 FROM users WHERE email = @e", conn);
+    check.Parameters.AddWithValue("e", email);
+    if (await check.ExecuteScalarAsync() is not null)
         return Results.BadRequest(new { error = "Email already registered." });
 
-    users.Add(new UserAccount { Email = email, PasswordHash = HashPassword(req.Password) });
-    SaveUsers(users);
+    await using var ins = new NpgsqlCommand("INSERT INTO users (email, password_hash) VALUES (@e, @p)", conn);
+    ins.Parameters.AddWithValue("e", email);
+    ins.Parameters.AddWithValue("p", HashPassword(req.Password));
+    await ins.ExecuteNonQueryAsync();
     return Results.Ok(new { ok = true, email });
 });
 
-app.MapPost("/api/auth/login", (AuthRequest req) =>
+app.MapPost("/api/auth/login", async (AuthRequest req) =>
 {
-    var users = LoadUsers();
     var email = req.Email.Trim().ToLowerInvariant();
-    var user = users.FirstOrDefault(u => u.Email == email && u.PasswordHash == HashPassword(req.Password));
-    if (user is null) return Results.Unauthorized();
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    await using var cmd = new NpgsqlCommand("SELECT 1 FROM users WHERE email = @e AND password_hash = @p", conn);
+    cmd.Parameters.AddWithValue("e", email);
+    cmd.Parameters.AddWithValue("p", HashPassword(req.Password));
+    if (await cmd.ExecuteScalarAsync() is null) return Results.Unauthorized();
     return Results.Ok(new { ok = true, email });
 });
 
 app.MapPost("/api/auth/forgot-password", async (ForgotRequest req) =>
 {
-    var users = LoadUsers();
     var email = req.Email.Trim().ToLowerInvariant();
-    var user = users.FirstOrDefault(u => u.Email == email);
-    if (user is null) return Results.NotFound(new { error = "Email not found." });
-
-    user.ResetCode = Random.Shared.Next(100000, 999999).ToString();
-    user.ResetExpiry = DateTime.UtcNow.AddMinutes(15);
-    SaveUsers(users);
+    var code = Random.Shared.Next(100000, 999999).ToString();
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    await using var cmd = new NpgsqlCommand("UPDATE users SET reset_code = @c, reset_expiry = @x WHERE email = @e", conn);
+    cmd.Parameters.AddWithValue("c", code);
+    cmd.Parameters.AddWithValue("x", DateTime.UtcNow.AddMinutes(15));
+    cmd.Parameters.AddWithValue("e", email);
+    if (await cmd.ExecuteNonQueryAsync() == 0) return Results.NotFound(new { error = "Email not found." });
 
     await SendEmailAsync(email, "Password Reset Code - Price & Deal Tracker",
-        $"Your password reset code is: {user.ResetCode}\n\nIt expires in 15 minutes.");
+        $"Your password reset code is: {code}\n\nIt expires in 15 minutes.");
     return Results.Ok(new { ok = true });
 });
 
-app.MapPost("/api/auth/reset-password", (ResetRequest req) =>
+app.MapPost("/api/auth/reset-password", async (ResetRequest req) =>
 {
-    var users = LoadUsers();
     var email = req.Email.Trim().ToLowerInvariant();
-    var user = users.FirstOrDefault(u => u.Email == email && u.ResetCode == req.Code && u.ResetExpiry > DateTime.UtcNow);
-    if (user is null) return Results.BadRequest(new { error = "Invalid or expired reset code." });
-
-    user.PasswordHash = HashPassword(req.NewPassword);
-    user.ResetCode = null;
-    user.ResetExpiry = null;
-    SaveUsers(users);
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    await using var cmd = new NpgsqlCommand(
+        "UPDATE users SET password_hash = @p, reset_code = NULL, reset_expiry = NULL WHERE email = @e AND reset_code = @c AND reset_expiry > NOW()", conn);
+    cmd.Parameters.AddWithValue("p", HashPassword(req.NewPassword));
+    cmd.Parameters.AddWithValue("e", email);
+    cmd.Parameters.AddWithValue("c", req.Code);
+    if (await cmd.ExecuteNonQueryAsync() == 0)
+        return Results.BadRequest(new { error = "Invalid or expired reset code." });
     return Results.Ok(new { ok = true });
 });
 
 // --- Product Endpoints ---
-app.MapGet("/api/products", (string? email) =>
+app.MapGet("/api/products", async (string? email) =>
 {
-    var products = LoadProducts();
-    if (!string.IsNullOrWhiteSpace(email))
-        products = products.Where(p =>
-            (string.IsNullOrWhiteSpace(p.OwnerEmail) ? p.AlertEmail : p.OwnerEmail)
-            .Equals(email.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-    return Results.Ok(products);
+    var list = new List<TrackedProduct>();
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    var sql = string.IsNullOrWhiteSpace(email)
+        ? "SELECT id, name, url, target_price, current_price, last_checked, status, alert_email, owner_email FROM tracked_products"
+        : "SELECT id, name, url, target_price, current_price, last_checked, status, alert_email, owner_email FROM tracked_products WHERE LOWER(COALESCE(NULLIF(owner_email, ''), alert_email)) = LOWER(@e)";
+    await using var cmd = new NpgsqlCommand(sql, conn);
+    if (!string.IsNullOrWhiteSpace(email)) cmd.Parameters.AddWithValue("e", email.Trim());
+    await using var reader = await cmd.ExecuteReaderAsync();
+    while (await reader.ReadAsync())
+    {
+        list.Add(new TrackedProduct
+        {
+            Id = reader.GetString(0),
+            Name = reader.GetString(1),
+            Url = reader.GetString(2),
+            TargetPrice = reader.GetDecimal(3),
+            CurrentPrice = reader.IsDBNull(4) ? null : reader.GetDecimal(4),
+            LastChecked = reader.GetString(5),
+            Status = reader.GetString(6),
+            AlertEmail = reader.GetString(7),
+            OwnerEmail = reader.GetString(8)
+        });
+    }
+    return Results.Ok(list);
 });
 
-app.MapPost("/api/products", (AddProductRequest req) =>
+app.MapPost("/api/products", async (AddProductRequest req) =>
 {
-    var products = LoadProducts();
     var product = new TrackedProduct
     {
         Id = Guid.NewGuid().ToString("N")[..8],
@@ -180,28 +233,41 @@ app.MapPost("/api/products", (AddProductRequest req) =>
         OwnerEmail = req.OwnerEmail?.Trim() ?? ""
     };
 
-    products.Add(product);
-    SaveProducts(products);
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    await using var cmd = new NpgsqlCommand(
+        "INSERT INTO tracked_products (id, name, url, target_price, current_price, last_checked, status, alert_email, owner_email) VALUES (@id, @n, @u, @tp, NULL, @lc, @s, @ae, @oe)", conn);
+    cmd.Parameters.AddWithValue("id", product.Id);
+    cmd.Parameters.AddWithValue("n", product.Name);
+    cmd.Parameters.AddWithValue("u", product.Url);
+    cmd.Parameters.AddWithValue("tp", product.TargetPrice);
+    cmd.Parameters.AddWithValue("lc", product.LastChecked);
+    cmd.Parameters.AddWithValue("s", product.Status);
+    cmd.Parameters.AddWithValue("ae", product.AlertEmail);
+    cmd.Parameters.AddWithValue("oe", product.OwnerEmail);
+    await cmd.ExecuteNonQueryAsync();
 
     _ = Task.Run(async () =>
     {
-        var price = await FetchPriceAsync(product.Url, allowSheetFallback: !product.CurrentPrice.HasValue);
+        var price = await FetchPriceAsync(product.Url);
         if (price.HasValue)
         {
-            var list = LoadProducts();
-            var item = list.FirstOrDefault(p => p.Id == product.Id);
-            if (item is not null)
+            var newStatus = price.Value <= product.TargetPrice ? "Alert Sent" : "Tracking";
+            await using var c2 = new NpgsqlConnection(connString);
+            await c2.OpenAsync();
+            await using var u2 = new NpgsqlCommand(
+                "UPDATE tracked_products SET current_price = @cp, last_checked = @lc, status = @s WHERE id = @id", c2);
+            u2.Parameters.AddWithValue("cp", price.Value);
+            u2.Parameters.AddWithValue("lc", NowIst());
+            u2.Parameters.AddWithValue("s", newStatus);
+            u2.Parameters.AddWithValue("id", product.Id);
+            await u2.ExecuteNonQueryAsync();
+
+            if (newStatus == "Alert Sent")
             {
-                item.CurrentPrice = price.Value;
-                item.LastChecked = NowIst();
-                if (price.Value <= item.TargetPrice)
-                {
-                    item.Status = "Alert Sent";
-                    await SendEmailAsync(item.AlertEmail,
-                        $"Price Drop Alert: {item.Name} is now ₹{item.CurrentPrice}",
-                        $"Good news!\n\n{item.Name} dropped to ₹{item.CurrentPrice} (target: ₹{item.TargetPrice}).\n\nLink: {item.Url}");
-                }
-                SaveProducts(list);
+                await SendEmailAsync(product.AlertEmail,
+                    $"Price Drop Alert: {product.Name} is now ₹{price.Value}",
+                    $"Good news!\n\n{product.Name} dropped to ₹{price.Value} (target: ₹{product.TargetPrice}).\n\nLink: {product.Url}");
             }
         }
     });
@@ -211,9 +277,27 @@ app.MapPost("/api/products", (AddProductRequest req) =>
 
 app.MapPost("/api/products/{id}/check", async (string id) =>
 {
-    var products = LoadProducts();
-    var product = products.FirstOrDefault(p => p.Id == id);
-    if (product is null) return Results.NotFound();
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    await using var sel = new NpgsqlCommand(
+        "SELECT id, name, url, target_price, current_price, last_checked, status, alert_email, owner_email FROM tracked_products WHERE id = @id", conn);
+    sel.Parameters.AddWithValue("id", id);
+    await using var reader = await sel.ExecuteReaderAsync();
+    if (!await reader.ReadAsync()) return Results.NotFound();
+
+    var product = new TrackedProduct
+    {
+        Id = reader.GetString(0),
+        Name = reader.GetString(1),
+        Url = reader.GetString(2),
+        TargetPrice = reader.GetDecimal(3),
+        CurrentPrice = reader.IsDBNull(4) ? null : reader.GetDecimal(4),
+        LastChecked = reader.GetString(5),
+        Status = reader.GetString(6),
+        AlertEmail = reader.GetString(7),
+        OwnerEmail = reader.GetString(8)
+    };
+    await reader.CloseAsync();
 
     var price = await FetchPriceAsync(product.Url, allowSheetFallback: !product.CurrentPrice.HasValue);
     if (price.HasValue)
@@ -228,26 +312,35 @@ app.MapPost("/api/products/{id}/check", async (string id) =>
         }
     }
     product.LastChecked = NowIst();
-    SaveProducts(products);
+
+    await using var upd = new NpgsqlCommand(
+        "UPDATE tracked_products SET current_price = @cp, last_checked = @lc, status = @s WHERE id = @id", conn);
+    upd.Parameters.AddWithValue("cp", (object?)product.CurrentPrice ?? DBNull.Value);
+    upd.Parameters.AddWithValue("lc", product.LastChecked);
+    upd.Parameters.AddWithValue("s", product.Status);
+    upd.Parameters.AddWithValue("id", product.Id);
+    await upd.ExecuteNonQueryAsync();
+
     return Results.Ok(product);
 });
 
-app.MapPost("/api/products/{id}/retrack", (string id) =>
+app.MapPost("/api/products/{id}/retrack", async (string id) =>
 {
-    var products = LoadProducts();
-    var product = products.FirstOrDefault(p => p.Id == id);
-    if (product is null) return Results.NotFound();
-    product.Status = "Tracking";
-    SaveProducts(products);
-    return Results.Ok(product);
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    await using var cmd = new NpgsqlCommand("UPDATE tracked_products SET status = 'Tracking' WHERE id = @id", conn);
+    cmd.Parameters.AddWithValue("id", id);
+    if (await cmd.ExecuteNonQueryAsync() == 0) return Results.NotFound();
+    return Results.Ok(new { ok = true });
 });
 
-app.MapDelete("/api/products/{id}", (string id) =>
+app.MapDelete("/api/products/{id}", async (string id) =>
 {
-    var products = LoadProducts();
-    var removed = products.RemoveAll(p => p.Id == id);
-    if (removed == 0) return Results.NotFound();
-    SaveProducts(products);
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    await using var cmd = new NpgsqlCommand("DELETE FROM tracked_products WHERE id = @id", conn);
+    cmd.Parameters.AddWithValue("id", id);
+    if (await cmd.ExecuteNonQueryAsync() == 0) return Results.NotFound();
     return Results.Ok();
 });
 
@@ -257,14 +350,6 @@ record AuthRequest(string Email, string Password);
 record ForgotRequest(string Email);
 record ResetRequest(string Email, string Code, string NewPassword);
 record AddProductRequest(string Name, string Url, decimal TargetPrice, string? AlertEmail, string? OwnerEmail);
-
-class UserAccount
-{
-    public string Email { get; set; } = "";
-    public string PasswordHash { get; set; } = "";
-    public string? ResetCode { get; set; }
-    public DateTime? ResetExpiry { get; set; }
-}
 
 class TrackedProduct
 {
@@ -291,13 +376,34 @@ class PriceCheckWorker : BackgroundService
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(30));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            const string dataFile = "tracked_products.json";
-            if (!File.Exists(dataFile)) continue;
+            var rawUrl = Environment.GetEnvironmentVariable("DATABASE_URL") ?? "";
+            if (string.IsNullOrWhiteSpace(rawUrl)) continue;
 
-            var products = JsonSerializer.Deserialize<List<TrackedProduct>>(File.ReadAllText(dataFile)) ?? [];
-            var updated = false;
+            var uri = new Uri(rawUrl);
+            var userInfo = uri.UserInfo.Split(':', 2);
+            var cs = $"Host={uri.Host};Port={(uri.Port > 0 ? uri.Port : 5432)};Database={uri.AbsolutePath.TrimStart('/')};Username={Uri.UnescapeDataString(userInfo[0])};Password={Uri.UnescapeDataString(userInfo[1])};SSL Mode=Require;Trust Server Certificate=true";
 
-            foreach (var p in products.Where(x => x.Status == "Tracking"))
+            await using var conn = new NpgsqlConnection(cs);
+            await conn.OpenAsync(stoppingToken);
+
+            var products = new List<TrackedProduct>();
+            await using (var sel = new NpgsqlCommand("SELECT id, name, url, target_price, alert_email FROM tracked_products WHERE status = 'Tracking'", conn))
+            await using (var reader = await sel.ExecuteReaderAsync(stoppingToken))
+            {
+                while (await reader.ReadAsync(stoppingToken))
+                {
+                    products.Add(new TrackedProduct
+                    {
+                        Id = reader.GetString(0),
+                        Name = reader.GetString(1),
+                        Url = reader.GetString(2),
+                        TargetPrice = reader.GetDecimal(3),
+                        AlertEmail = reader.GetString(4)
+                    });
+                }
+            }
+
+            foreach (var p in products)
             {
                 try
                 {
@@ -306,18 +412,24 @@ class PriceCheckWorker : BackgroundService
                         ? p.Url
                         : $"https://api.scraperapi.com?api_key={scraperKey}&url={Uri.EscapeDataString(p.Url)}";
                     var html = await _http.GetStringAsync(fetchUrl, stoppingToken);
+
                     var match = Regex.Match(html, @"class=""a-price-whole""[^>]*>([0-9,]+)");
+                    if (!match.Success) match = Regex.Match(html, @"""price""\s*:\s*""?([0-9]+(?:\.[0-9]{1,2})?)""?");
                     if (!match.Success) match = Regex.Match(html, @"₹\s?([0-9,]+(?:\.[0-9]{1,2})?)");
 
                     if (match.Success && decimal.TryParse(match.Groups[1].Value.Replace(",", ""), out var price))
                     {
-                        p.CurrentPrice = price;
-                        p.LastChecked = DateTime.UtcNow.AddHours(5).AddMinutes(30).ToString("yyyy-MM-dd HH:mm");
-                        updated = true;
+                        var newStatus = price <= p.TargetPrice ? "Alert Sent" : "Tracking";
+                        await using var upd = new NpgsqlCommand(
+                            "UPDATE tracked_products SET current_price = @cp, last_checked = @lc, status = @s WHERE id = @id", conn);
+                        upd.Parameters.AddWithValue("cp", price);
+                        upd.Parameters.AddWithValue("lc", DateTime.UtcNow.AddHours(5).AddMinutes(30).ToString("yyyy-MM-dd HH:mm"));
+                        upd.Parameters.AddWithValue("s", newStatus);
+                        upd.Parameters.AddWithValue("id", p.Id);
+                        await upd.ExecuteNonQueryAsync(stoppingToken);
 
-                        if (price <= p.TargetPrice)
+                        if (newStatus == "Alert Sent")
                         {
-                            p.Status = "Alert Sent";
                             var smtpUser = Environment.GetEnvironmentVariable("SMTP_USER") ?? "";
                             var smtpPass = Environment.GetEnvironmentVariable("SMTP_PASS") ?? "";
                             if (!string.IsNullOrWhiteSpace(p.AlertEmail) && !string.IsNullOrWhiteSpace(smtpUser) && !string.IsNullOrWhiteSpace(smtpPass))
@@ -327,19 +439,14 @@ class PriceCheckWorker : BackgroundService
                                 using var client = new SmtpClient(host, port) { Credentials = new NetworkCredential(smtpUser, smtpPass), EnableSsl = true };
                                 await client.SendMailAsync(new MailMessage(smtpUser, p.AlertEmail)
                                 {
-                                    Subject = $"Price Drop Alert: {p.Name} is now ₹{p.CurrentPrice}",
-                                    Body = $"Good news!\n\n{p.Name} dropped to ₹{p.CurrentPrice} (target: ₹{p.TargetPrice}).\n\nLink: {p.Url}"
+                                    Subject = $"Price Drop Alert: {p.Name} is now ₹{price}",
+                                    Body = $"Good news!\n\n{p.Name} dropped to ₹{price} (target: ₹{p.TargetPrice}).\n\nLink: {p.Url}"
                                 }, stoppingToken);
                             }
                         }
                     }
                 }
                 catch { }
-            }
-
-            if (updated)
-            {
-                File.WriteAllText(dataFile, JsonSerializer.Serialize(products, new JsonSerializerOptions { WriteIndented = true }));
             }
         }
     }
