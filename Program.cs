@@ -37,7 +37,7 @@ List<TrackedProduct> LoadProducts() =>
 void SaveProducts(List<TrackedProduct> products) =>
     File.WriteAllText(ProductsFile, JsonSerializer.Serialize(products, new JsonSerializerOptions { WriteIndented = true }));
 
-async Task<decimal?> FetchPriceAsync(string url)
+async Task<decimal?> FetchPriceAsync(string url, bool allowSheetFallback = true)
 {
     try
     {
@@ -63,7 +63,8 @@ async Task<decimal?> FetchPriceAsync(string url)
     }
     catch { }
 
-    // 4. Fallback: read latest price from Google Sheet Web App
+    // 4. Fallback: read latest price from Google Sheet Web App (only if no price yet)
+    if (!allowSheetFallback) return null;
     try
     {
         var sheetJson = await httpClient.GetStringAsync(
@@ -181,7 +182,7 @@ app.MapPost("/api/products", (AddProductRequest req) =>
 
     _ = Task.Run(async () =>
     {
-        var price = await FetchPriceAsync(product.Url);
+        var price = await FetchPriceAsync(product.Url, allowSheetFallback: !product.CurrentPrice.HasValue);
         if (price.HasValue)
         {
             var list = LoadProducts();
@@ -211,7 +212,7 @@ app.MapPost("/api/products/{id}/check", async (string id) =>
     var product = products.FirstOrDefault(p => p.Id == id);
     if (product is null) return Results.NotFound();
 
-    var price = await FetchPriceAsync(product.Url);
+    var price = await FetchPriceAsync(product.Url, allowSheetFallback: !product.CurrentPrice.HasValue);
     if (price.HasValue)
     {
         product.CurrentPrice = price.Value;
