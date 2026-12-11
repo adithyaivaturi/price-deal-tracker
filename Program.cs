@@ -62,6 +62,23 @@ async Task<decimal?> FetchPriceAsync(string url)
             return price;
     }
     catch { }
+
+    // 4. Fallback: read latest price from Google Sheet Web App
+    try
+    {
+        var sheetJson = await httpClient.GetStringAsync(
+            "https://script.google.com/macros/s/AKfycbxpzFprNKeN3s8B6HFolqL-hFapGadb_2p_GmREy-OB3Z-o4yQLK-P7EXll43GzC3uUEQ/exec");
+        using var doc = JsonDocument.Parse(sheetJson);
+        foreach (var row in doc.RootElement.EnumerateArray())
+        {
+            if (row.TryGetProperty("url", out var u) && u.GetString() == url &&
+                row.TryGetProperty("currentPrice", out var cp) && cp.ValueKind == JsonValueKind.Number)
+            {
+                return cp.GetDecimal();
+            }
+        }
+    }
+    catch { }
     return null;
 }
 
