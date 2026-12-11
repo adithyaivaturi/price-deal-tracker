@@ -101,7 +101,7 @@
       <div class="brand">
         <div class="brand-icon">🏷️</div>
         <div>
-          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v1.9</small></h1>
+          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.0</small></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
       </div>
@@ -315,7 +315,9 @@
 
     async function loadProducts(syncSheet = true) {
       if (isLocal) {
-        const res = await fetch('/api/products');
+        const userEmail = getUserEmail();
+        const url = userEmail ? `/api/products?email=${encodeURIComponent(userEmail)}` : '/api/products';
+        const res = await fetch(url);
         renderProducts(await res.json());
         return;
       }
