@@ -277,7 +277,7 @@ app.MapPost("/api/products", async (AddProductRequest req) =>
         Status = "Tracking",
         AlertEmail = req.AlertEmail?.Trim() ?? "",
         AlertPhone = req.AlertPhone?.Trim() ?? "",
-        OwnerPhone = string.IsNullOrWhiteSpace(req.OwnerPhone) ? "" : NormalizePhone(req.OwnerPhone)
+        OwnerEmail = string.IsNullOrWhiteSpace(req.OwnerEmail) ? "" : NormalizePhone(req.OwnerEmail)
     };
 
     await using var conn = new NpgsqlConnection(connString);
@@ -410,7 +410,7 @@ class TrackedProduct
     public string Status { get; set; } = "Tracking";
     public string AlertEmail { get; set; } = "";
     public string AlertPhone { get; set; } = "";
-    public string OwnerPhone { get; set; } = "";
+    public string OwnerEmail { get; set; } = "";
 }
 
 class PriceCheckWorker : BackgroundService
