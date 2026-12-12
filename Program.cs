@@ -357,7 +357,8 @@ app.MapPost("/api/products/{id}/check", async (string id) =>
         {
             var msg = $"Price Drop Alert: {product.Name} is now ₹{product.CurrentPrice} (target: ₹{product.TargetPrice}). {product.Url}";
             await SendEmailAsync(product.AlertEmail, $"Price Drop Alert: {product.Name} is now ₹{product.CurrentPrice}", msg);
-            await SendSmsAsync(product.AlertPhone, msg);
+            var phone = string.IsNullOrWhiteSpace(product.AlertPhone) ? product.OwnerEmail : product.AlertPhone;
+            await SendSmsAsync(phone, msg);
         }
     }
     product.LastChecked = NowIst();
