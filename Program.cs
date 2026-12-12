@@ -141,66 +141,96 @@ async Task SendSmsAsync(string toPhone, string message)
     await httpClient.SendAsync(req);
 }
 
-// --- Auth Endpoints ---
+string NormalizePhone(string phone)
+{
+    var p = phone.Trim().Replace(" ", "").Replace("-", "");
+    return p.StartsWith('+') ? p : "+91" + p;
+}
+
+// --- Auth Endpoints (Phone + SMS OTP) ---
 app.MapPost("/api/auth/register", async (AuthRequest req) =>
 {
-    var email = req.Email.Trim().ToLowerInvariant();
+    var phone = NormalizePhone(req.Phone);
+    var otp = Random.Shared.Next(100000, 999999).ToString();
     await using var conn = new NpgsqlConnection(connString);
     await conn.OpenAsync();
 
-    await using var check = new NpgsqlCommand("SELECT 1 FROM users WHERE email = @e", conn);
-    check.Parameters.AddWithValue("e", email);
-    if (await check.ExecuteScalarAsync() is not null)
-        return Results.BadRequest(new { error = "Email already registered." });
+    await using var check = new NpgsqlCommand("SELECT is_verified FROM users WHERE email = @p", conn);
+    check.Parameters.AddWithValue("p", phone);
+    var existing = await check.ExecuteScalarAsync();
+    if (existing is bool verified && verified)
+        return Results.BadRequest(new { error = "Phone number already registered." });
 
-    await using var ins = new NpgsqlCommand("INSERT INTO users (email, password_hash) VALUES (@e, @p)", conn);
-    ins.Parameters.AddWithValue("e", email);
-    ins.Parameters.AddWithValue("p", HashPassword(req.Password));
-    await ins.ExecuteNonQueryAsync();
-    return Results.Ok(new { ok = true, email });
+    var sql = existing is null
+        ? "INSERT INTO users (email, password_hash, is_verified, reset_code, reset_expiry) VALUES (@p, @h, FALSE, @c, @x)"
+        : "UPDATE users SET password_hash = @h, is_verified = FALSE, reset_code = @c, reset_expiry = @x WHERE email = @p";
+    await using var cmd = new NpgsqlCommand(sql, conn);
+    cmd.Parameters.AddWithValue("p", phone);
+    cmd.Parameters.AddWithValue("h", HashPassword(req.Password));
+    cmd.Parameters.AddWithValue("c", otp);
+    cmd.Parameters.AddWithValue("x", DateTime.UtcNow.AddMinutes(15));
+    await cmd.ExecuteNonQueryAsync();
+
+    await SendSmsAsync(phone, $"Your Price & Deal Tracker signup OTP is: {otp}");
+    return Results.Ok(new { ok = true, phone });
+});
+
+app.MapPost("/api/auth/verify-otp", async (VerifyOtpRequest req) =>
+{
+    var phone = NormalizePhone(req.Phone);
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    await using var cmd = new NpgsqlCommand(
+        "UPDATE users SET is_verified = TRUE, reset_code = NULL, reset_expiry = NULL WHERE email = @p AND reset_code = @c AND reset_expiry > NOW()", conn);
+    cmd.Parameters.AddWithValue("p", phone);
+    cmd.Parameters.AddWithValue("c", req.Otp.Trim());
+    if (await cmd.ExecuteNonQueryAsync() == 0)
+        return Results.BadRequest(new { error = "Invalid or expired OTP." });
+    return Results.Ok(new { ok = true, phone });
 });
 
 app.MapPost("/api/auth/login", async (AuthRequest req) =>
 {
-    var email = req.Email.Trim().ToLowerInvariant();
+    var phone = NormalizePhone(req.Phone);
     await using var conn = new NpgsqlConnection(connString);
     await conn.OpenAsync();
-    await using var cmd = new NpgsqlCommand("SELECT 1 FROM users WHERE email = @e AND password_hash = @p", conn);
-    cmd.Parameters.AddWithValue("e", email);
-    cmd.Parameters.AddWithValue("p", HashPassword(req.Password));
-    if (await cmd.ExecuteScalarAsync() is null) return Results.Unauthorized();
-    return Results.Ok(new { ok = true, email });
+    await using var cmd = new NpgsqlCommand("SELECT is_verified FROM users WHERE email = @p AND password_hash = @h", conn);
+    cmd.Parameters.AddWithValue("p", phone);
+    cmd.Parameters.AddWithValue("h", HashPassword(req.Password));
+    var res = await cmd.ExecuteScalarAsync();
+    if (res is null) return Results.BadRequest(new { error = "Invalid phone number or password." });
+    if (res is bool v && !v) return Results.BadRequest(new { error = "Phone not verified. Please complete OTP signup." });
+    return Results.Ok(new { ok = true, phone });
 });
 
 app.MapPost("/api/auth/forgot-password", async (ForgotRequest req) =>
 {
-    var email = req.Email.Trim().ToLowerInvariant();
-    var code = Random.Shared.Next(100000, 999999).ToString();
+    var phone = NormalizePhone(req.Phone);
+    var otp = Random.Shared.Next(100000, 999999).ToString();
     await using var conn = new NpgsqlConnection(connString);
     await conn.OpenAsync();
-    await using var cmd = new NpgsqlCommand("UPDATE users SET reset_code = @c, reset_expiry = @x WHERE email = @e", conn);
-    cmd.Parameters.AddWithValue("c", code);
+    await using var cmd = new NpgsqlCommand("UPDATE users SET reset_code = @c, reset_expiry = @x WHERE email = @p AND is_verified = TRUE", conn);
+    cmd.Parameters.AddWithValue("c", otp);
     cmd.Parameters.AddWithValue("x", DateTime.UtcNow.AddMinutes(15));
-    cmd.Parameters.AddWithValue("e", email);
-    if (await cmd.ExecuteNonQueryAsync() == 0) return Results.NotFound(new { error = "Email not found." });
+    cmd.Parameters.AddWithValue("p", phone);
+    if (await cmd.ExecuteNonQueryAsync() == 0) return Results.NotFound(new { error = "Phone number not registered." });
 
-    await SendEmailAsync(email, "Password Reset Code - Price & Deal Tracker",
-        $"Your password reset code is: {code}\n\nIt expires in 15 minutes.");
-    return Results.Ok(new { ok = true });
+    await SendSmsAsync(phone, $"Your Price & Deal Tracker password reset OTP is: {otp}");
+    return Results.Ok(new { ok = true, phone });
 });
 
 app.MapPost("/api/auth/reset-password", async (ResetRequest req) =>
 {
-    var email = req.Email.Trim().ToLowerInvariant();
+    var phone = NormalizePhone(req.Phone);
     await using var conn = new NpgsqlConnection(connString);
     await conn.OpenAsync();
     await using var cmd = new NpgsqlCommand(
-        "UPDATE users SET password_hash = @p, reset_code = NULL, reset_expiry = NULL WHERE email = @e AND reset_code = @c AND reset_expiry > NOW()", conn);
-    cmd.Parameters.AddWithValue("p", HashPassword(req.NewPassword));
-    cmd.Parameters.AddWithValue("e", email);
-    cmd.Parameters.AddWithValue("c", req.Code);
+        "UPDATE users SET password_hash = @h, reset_code = NULL, reset_expiry = NULL WHERE email = @p AND reset_code = @c AND reset_expiry > NOW()", conn);
+    cmd.Parameters.AddWithValue("h", HashPassword(req.NewPassword));
+    cmd.Parameters.AddWithValue("p", phone);
+    cmd.Parameters.AddWithValue("c", req.Otp.Trim());
     if (await cmd.ExecuteNonQueryAsync() == 0)
-        return Results.BadRequest(new { error = "Invalid or expired reset code." });
+        return Results.BadRequest(new { error = "Invalid or expired OTP." });
     return Results.Ok(new { ok = true });
 });
 
@@ -247,7 +277,7 @@ app.MapPost("/api/products", async (AddProductRequest req) =>
         Status = "Tracking",
         AlertEmail = req.AlertEmail?.Trim() ?? "",
         AlertPhone = req.AlertPhone?.Trim() ?? "",
-        OwnerEmail = req.OwnerEmail?.Trim() ?? ""
+        OwnerPhone = string.IsNullOrWhiteSpace(req.OwnerPhone) ? "" : NormalizePhone(req.OwnerPhone)
     };
 
     await using var conn = new NpgsqlConnection(connString);
@@ -363,9 +393,10 @@ app.MapDelete("/api/products/{id}", async (string id) =>
 
 app.Run();
 
-record AuthRequest(string Email, string Password);
-record ForgotRequest(string Email);
-record ResetRequest(string Email, string Code, string NewPassword);
+record AuthRequest(string Phone, string Password);
+record VerifyOtpRequest(string Phone, string Otp);
+record ForgotRequest(string Phone);
+record ResetRequest(string Phone, string Otp, string NewPassword);
 record AddProductRequest(string Name, string Url, decimal TargetPrice, string? AlertEmail, string? AlertPhone, string? OwnerEmail);
 
 class TrackedProduct
@@ -379,7 +410,7 @@ class TrackedProduct
     public string Status { get; set; } = "Tracking";
     public string AlertEmail { get; set; } = "";
     public string AlertPhone { get; set; } = "";
-    public string OwnerEmail { get; set; } = "";
+    public string OwnerPhone { get; set; } = "";
 }
 
 class PriceCheckWorker : BackgroundService

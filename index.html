@@ -77,21 +77,26 @@
   <div id="authModal" class="modal-backdrop">
     <div class="modal-card">
       <h2 id="authTitle">Sign In</h2>
-      <p id="authSubtitle">Sign in with your email and password.</p>
+      <p id="authSubtitle">Sign in with your phone number and password.</p>
       <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
         <div>
-          <label>Email</label>
-          <input type="email" id="loginEmail" placeholder="you@gmail.com" required />
+          <label>Phone Number</label>
+          <input type="tel" id="loginPhone" placeholder="e.g. 9398894284" required />
         </div>
-        <div>
-          <label>Password</label>
-          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        <div id="passwordGroup">
+          <label id="passwordLabel">Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" />
+        </div>
+        <div id="otpGroup" style="display:none;">
+          <label>6-Digit SMS OTP</label>
+          <input type="text" id="loginOtp" placeholder="123456" maxlength="6" />
         </div>
         <div id="authError" style="display:none; color:#f87171; font-size:12px;"></div>
         <button type="submit" id="authSubmitBtn" class="btn-primary" style="margin-top:4px;">Sign In</button>
-        <p style="text-align:center; margin:4px 0 0; font-size:12px;">
-          <a href="#" id="authSwitchLink" onclick="switchAuthMode(event)" style="color:#60a5fa; text-decoration:none;">New here? Create an account</a>
-        </p>
+        <div style="display:flex; justify-content:space-between; margin-top:4px; font-size:12px;">
+          <a href="#" id="authSwitchLink" onclick="switchAuthMode(event, 'register')" style="color:#60a5fa; text-decoration:none;">Create an account</a>
+          <a href="#" id="forgotLink" onclick="switchAuthMode(event, 'forgot')" style="color:#94a3b8; text-decoration:none;">Forgot password?</a>
+        </div>
       </form>
     </div>
   </div>
@@ -101,7 +106,7 @@
       <div class="brand">
         <div class="brand-icon">🏷️</div>
         <div>
-          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.2</small></h1>
+          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.3</small></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
       </div>
@@ -198,43 +203,121 @@
       updateAuthUI();
     }
 
-    let isRegisterMode = false;
+    let authMode = 'login'; // 'login' | 'register' | 'verify-signup' | 'forgot' | 'reset'
 
-    function switchAuthMode(e) {
-      e.preventDefault();
-      isRegisterMode = !isRegisterMode;
-      document.getElementById('authTitle').textContent = isRegisterMode ? 'Create Account' : 'Sign In';
-      document.getElementById('authSubtitle').textContent = isRegisterMode ? 'Sign up to start tracking product prices.' : 'Sign in with your email and password.';
-      document.getElementById('authSubmitBtn').textContent = isRegisterMode ? 'Create Account' : 'Sign In';
-      document.getElementById('authSwitchLink').textContent = isRegisterMode ? 'Already have an account? Sign In' : 'New here? Create an account';
+    function switchAuthMode(e, targetMode) {
+      if (e) e.preventDefault();
+      if (targetMode === 'register' && authMode !== 'login') targetMode = 'login';
+      authMode = targetMode;
+
+      const title = document.getElementById('authTitle');
+      const sub = document.getElementById('authSubtitle');
+      const btn = document.getElementById('authSubmitBtn');
+      const pwdGroup = document.getElementById('passwordGroup');
+      const pwdLabel = document.getElementById('passwordLabel');
+      const otpGroup = document.getElementById('otpGroup');
+      const switchLink = document.getElementById('authSwitchLink');
+      const forgotLink = document.getElementById('forgotLink');
       document.getElementById('authError').style.display = 'none';
+
+      if (authMode === 'login') {
+        title.textContent = 'Sign In';
+        sub.textContent = 'Sign in with your phone number and password.';
+        btn.textContent = 'Sign In';
+        pwdGroup.style.display = 'block';
+        pwdLabel.textContent = 'Password';
+        otpGroup.style.display = 'none';
+        switchLink.textContent = 'Create an account';
+        forgotLink.style.display = 'inline';
+      } else if (authMode === 'register') {
+        title.textContent = 'Create Account';
+        sub.textContent = 'We will send a 6-digit OTP to your phone.';
+        btn.textContent = 'Send OTP';
+        pwdGroup.style.display = 'block';
+        pwdLabel.textContent = 'Password';
+        otpGroup.style.display = 'none';
+        switchLink.textContent = 'Back to Sign In';
+        forgotLink.style.display = 'none';
+      } else if (authMode === 'verify-signup') {
+        title.textContent = 'Verify Phone';
+        sub.textContent = 'Enter the 6-digit OTP sent to your phone.';
+        btn.textContent = 'Verify & Sign In';
+        pwdGroup.style.display = 'none';
+        otpGroup.style.display = 'block';
+        switchLink.textContent = 'Back to Sign In';
+        forgotLink.style.display = 'none';
+      } else if (authMode === 'forgot') {
+        title.textContent = 'Forgot Password';
+        sub.textContent = 'Enter your registered phone number to get an OTP.';
+        btn.textContent = 'Send Reset OTP';
+        pwdGroup.style.display = 'none';
+        otpGroup.style.display = 'none';
+        switchLink.textContent = 'Back to Sign In';
+        forgotLink.style.display = 'none';
+      } else if (authMode === 'reset') {
+        title.textContent = 'Reset Password';
+        sub.textContent = 'Enter the OTP and your new password.';
+        btn.textContent = 'Reset Password';
+        pwdGroup.style.display = 'block';
+        pwdLabel.textContent = 'New Password';
+        otpGroup.style.display = 'block';
+        switchLink.textContent = 'Back to Sign In';
+        forgotLink.style.display = 'none';
+      }
     }
 
     document.getElementById('authForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = document.getElementById('loginEmail').value.trim();
+      const phone = document.getElementById('loginPhone').value.trim();
       const password = document.getElementById('loginPassword').value;
+      const otp = document.getElementById('loginOtp').value.trim();
       const errBox = document.getElementById('authError');
       errBox.style.display = 'none';
 
-      if (isLocal) {
-        const endpoint = isRegisterMode ? '/api/auth/register' : '/api/auth/login';
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          errBox.textContent = data.error || (isRegisterMode ? 'Could not register.' : 'Invalid email or password.');
-          errBox.style.display = 'block';
-          return;
-        }
+      if (!isLocal) {
+        localStorage.setItem('user_email', phone);
+        updateAuthUI();
+        loadProducts();
+        return;
       }
 
-      localStorage.setItem('user_email', email);
-      updateAuthUI();
-      loadProducts();
+      const postAuth = async (url, payload) => {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Request failed.');
+        return data;
+      };
+
+      try {
+        if (authMode === 'login') {
+          const data = await postAuth('/api/auth/login', { phone, password });
+          localStorage.setItem('user_email', data.phone || phone);
+          updateAuthUI();
+          loadProducts();
+        } else if (authMode === 'register') {
+          await postAuth('/api/auth/register', { phone, password });
+          switchAuthMode(null, 'verify-signup');
+        } else if (authMode === 'verify-signup') {
+          const data = await postAuth('/api/auth/verify-otp', { phone, otp });
+          localStorage.setItem('user_email', data.phone || phone);
+          updateAuthUI();
+          loadProducts();
+        } else if (authMode === 'forgot') {
+          await postAuth('/api/auth/forgot-password', { phone });
+          switchAuthMode(null, 'reset');
+        } else if (authMode === 'reset') {
+          await postAuth('/api/auth/reset-password', { phone, otp, newPassword: password });
+          alert('Password reset! You can now sign in.');
+          switchAuthMode(null, 'login');
+        }
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = 'block';
+      }
     });
 
     function getLocalProducts() {
