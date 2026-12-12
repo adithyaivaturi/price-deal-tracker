@@ -125,6 +125,22 @@ async Task SendEmailAsync(string toEmail, string subject, string body)
     await client.SendMailAsync(new MailMessage(smtpUser, toEmail) { Subject = subject, Body = body });
 }
 
+async Task SendSmsAsync(string toPhone, string message)
+{
+    if (string.IsNullOrWhiteSpace(toPhone)) return;
+    var apiKey = Environment.GetEnvironmentVariable("HTTPSMS_API_KEY") ?? "";
+    var fromPhone = Environment.GetEnvironmentVariable("HTTPSMS_FROM") ?? "";
+    if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(fromPhone)) return;
+
+    var to = toPhone.Trim().StartsWith('+') ? toPhone.Trim() : "+91" + toPhone.Trim();
+    using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.httpsms.com/v1/messages/send");
+    req.Headers.Add("x-api-key", apiKey);
+    req.Content = new StringContent(
+        JsonSerializer.Serialize(new { from = fromPhone, to, content = message }),
+        Encoding.UTF8, "application/json");
+    await httpClient.SendAsync(req);
+}
+
 // --- Auth Endpoints ---
 app.MapPost("/api/auth/register", async (AuthRequest req) =>
 {
@@ -230,6 +246,7 @@ app.MapPost("/api/products", async (AddProductRequest req) =>
         LastChecked = NowIst(),
         Status = "Tracking",
         AlertEmail = req.AlertEmail?.Trim() ?? "",
+        AlertPhone = req.AlertPhone?.Trim() ?? "",
         OwnerEmail = req.OwnerEmail?.Trim() ?? ""
     };
 
@@ -306,9 +323,9 @@ app.MapPost("/api/products/{id}/check", async (string id) =>
         product.Status = price.Value <= product.TargetPrice ? "Alert Sent" : "Tracking";
         if (product.Status == "Alert Sent")
         {
-            await SendEmailAsync(product.AlertEmail,
-                $"Price Drop Alert: {product.Name} is now ₹{product.CurrentPrice}",
-                $"Good news!\n\n{product.Name} dropped to ₹{product.CurrentPrice} (target: ₹{product.TargetPrice}).\n\nLink: {product.Url}");
+            var msg = $"Price Drop Alert: {product.Name} is now ₹{product.CurrentPrice} (target: ₹{product.TargetPrice}). {product.Url}";
+            await SendEmailAsync(product.AlertEmail, $"Price Drop Alert: {product.Name} is now ₹{product.CurrentPrice}", msg);
+            await SendSmsAsync(product.AlertPhone, msg);
         }
     }
     product.LastChecked = NowIst();
@@ -349,7 +366,7 @@ app.Run();
 record AuthRequest(string Email, string Password);
 record ForgotRequest(string Email);
 record ResetRequest(string Email, string Code, string NewPassword);
-record AddProductRequest(string Name, string Url, decimal TargetPrice, string? AlertEmail, string? OwnerEmail);
+record AddProductRequest(string Name, string Url, decimal TargetPrice, string? AlertEmail, string? AlertPhone, string? OwnerEmail);
 
 class TrackedProduct
 {
@@ -361,6 +378,7 @@ class TrackedProduct
     public string LastChecked { get; set; } = "";
     public string Status { get; set; } = "Tracking";
     public string AlertEmail { get; set; } = "";
+    public string AlertPhone { get; set; } = "";
     public string OwnerEmail { get; set; } = "";
 }
 

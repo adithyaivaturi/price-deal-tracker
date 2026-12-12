@@ -101,7 +101,7 @@
       <div class="brand">
         <div class="brand-icon">🏷️</div>
         <div>
-          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.1</small></h1>
+          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.2</small></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
       </div>
@@ -138,6 +138,10 @@
         <div>
           <label>Alert Email</label>
           <input type="email" id="alertEmail" placeholder="you@gmail.com" required />
+        </div>
+        <div>
+          <label>Alert Phone (SMS)</label>
+          <input type="tel" id="alertPhone" placeholder="e.g. 9398894284" />
         </div>
         <button type="button" id="trackBtn" onclick="handleTrackSubmit()" class="btn-primary">+ Track Product</button>
       </form>
@@ -385,6 +389,7 @@
         url: rawUrl,
         targetPrice: parseFloat(document.getElementById('targetPrice').value),
         alertEmail: document.getElementById('alertEmail').value,
+        alertPhone: document.getElementById('alertPhone').value,
         ownerEmail: getUserEmail(),
         currentPrice: null,
         status: 'Tracking',
