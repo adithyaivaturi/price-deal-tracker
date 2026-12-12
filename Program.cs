@@ -320,7 +320,7 @@ app.MapPost("/api/products", async (AddProductRequest req) =>
             }
             else
             {
-                await SendSmsAsync(phone, $"Tracking Started: {product.Name}!\nCurrent: ₹{price.Value} | Target: ₹{product.TargetPrice}\nLink: {product.Url}\nStop: {unsubUrl}");
+                await SendSmsAsync(phone, $"Tracking Started: {product.Name}!\nCurrent: ₹{price.Value} | Target: ₹{product.TargetPrice}\nWe will SMS you when it drops!\nLink: {product.Url}\nStop: {unsubUrl}");
             }
         }
     });
