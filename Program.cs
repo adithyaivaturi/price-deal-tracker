@@ -312,11 +312,14 @@ app.MapPost("/api/products", async (AddProductRequest req) =>
             u2.Parameters.AddWithValue("id", product.Id);
             await u2.ExecuteNonQueryAsync();
 
+            var phone = string.IsNullOrWhiteSpace(product.AlertPhone) ? product.OwnerEmail : product.AlertPhone;
             if (newStatus == "Alert Sent")
             {
-                await SendEmailAsync(product.AlertEmail,
-                    $"Price Drop Alert: {product.Name} is now ₹{price.Value}",
-                    $"Good news!\n\n{product.Name} dropped to ₹{price.Value} (target: ₹{product.TargetPrice}).\n\nLink: {product.Url}");
+                await SendSmsAsync(phone, $"Price Drop Alert: {product.Name} is now ₹{price.Value} (target: ₹{product.TargetPrice}). {product.Url}");
+            }
+            else
+            {
+                await SendSmsAsync(phone, $"Tracking Started: {product.Name}! Current Price: ₹{price.Value}. Target: ₹{product.TargetPrice}. We will SMS you when it drops!");
             }
         }
     });
