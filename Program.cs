@@ -46,9 +46,11 @@ static async Task EnsureTablesAsync(string cs)
         CREATE TABLE IF NOT EXISTS users (
             email TEXT PRIMARY KEY,
             password_hash TEXT NOT NULL,
+            is_verified BOOLEAN DEFAULT FALSE,
             reset_code TEXT,
             reset_expiry TIMESTAMPTZ
         );
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;
         CREATE TABLE IF NOT EXISTS tracked_products (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
