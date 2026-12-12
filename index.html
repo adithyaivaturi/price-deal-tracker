@@ -106,7 +106,7 @@
       <div class="brand">
         <div class="brand-icon">🏷️</div>
         <div>
-          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.3</small></h1>
+          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.4</small></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
       </div>
@@ -273,6 +273,25 @@
       const otp = document.getElementById('loginOtp').value.trim();
       const errBox = document.getElementById('authError');
       errBox.style.display = 'none';
+
+      if (!phone || phone.replace(/\D/g, '').length < 10) {
+        errBox.textContent = 'Please enter a valid 10-digit phone number.';
+        errBox.style.display = 'block';
+        document.getElementById('loginPhone').focus();
+        return;
+      }
+      if ((authMode === 'login' || authMode === 'register' || authMode === 'reset') && !password) {
+        errBox.textContent = 'Please enter your password.';
+        errBox.style.display = 'block';
+        document.getElementById('loginPassword').focus();
+        return;
+      }
+      if ((authMode === 'register' || authMode === 'reset') && password.length < 8) {
+        errBox.textContent = 'Password must be at least 8 characters.';
+        errBox.style.display = 'block';
+        document.getElementById('loginPassword').focus();
+        return;
+      }
 
       if (!isLocal) {
         localStorage.setItem('user_email', phone);
