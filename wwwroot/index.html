@@ -106,7 +106,7 @@
       <div class="brand">
         <div class="brand-icon">🏷️</div>
         <div>
-          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.4</small></h1>
+          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.5</small></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
       </div>
@@ -219,6 +219,7 @@
       const switchLink = document.getElementById('authSwitchLink');
       const forgotLink = document.getElementById('forgotLink');
       document.getElementById('authError').style.display = 'none';
+      document.getElementById('loginPhone').readOnly = (authMode === 'verify-signup' || authMode === 'reset');
 
       if (authMode === 'login') {
         title.textContent = 'Sign In';
