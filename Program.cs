@@ -313,13 +313,14 @@ app.MapPost("/api/products", async (AddProductRequest req) =>
             await u2.ExecuteNonQueryAsync();
 
             var phone = string.IsNullOrWhiteSpace(product.AlertPhone) ? product.OwnerEmail : product.AlertPhone;
+            var unsubUrl = $"https://price-deal-tracker.onrender.com/api/products/{product.Id}/unsubscribe";
             if (newStatus == "Alert Sent")
             {
-                await SendSmsAsync(phone, $"Price Drop Alert: {product.Name} is now ₹{price.Value} (target: ₹{product.TargetPrice}). {product.Url}");
+                await SendSmsAsync(phone, $"Price Drop Alert: {product.Name} is now ₹{price.Value} (target: ₹{product.TargetPrice}).\nBuy: {product.Url}\nStop: {unsubUrl}");
             }
             else
             {
-                await SendSmsAsync(phone, $"Tracking Started: {product.Name}! Current Price: ₹{price.Value}. Target: ₹{product.TargetPrice}. We will SMS you when it drops!");
+                await SendSmsAsync(phone, $"Tracking Started: {product.Name}!\nCurrent: ₹{price.Value} | Target: ₹{product.TargetPrice}\nLink: {product.Url}\nStop: {unsubUrl}");
             }
         }
     });
@@ -385,6 +386,16 @@ app.MapPost("/api/products/{id}/retrack", async (string id) =>
     cmd.Parameters.AddWithValue("id", id);
     if (await cmd.ExecuteNonQueryAsync() == 0) return Results.NotFound();
     return Results.Ok(new { ok = true });
+});
+
+app.MapGet("/api/products/{id}/unsubscribe", async (string id) =>
+{
+    await using var conn = new NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    await using var cmd = new NpgsqlCommand("UPDATE tracked_products SET status = 'Unsubscribed' WHERE id = @id", conn);
+    cmd.Parameters.AddWithValue("id", id);
+    await cmd.ExecuteNonQueryAsync();
+    return Results.Content("<h3>You have been unsubscribed from this product alert.</h3>", "text/html");
 });
 
 app.MapDelete("/api/products/{id}", async (string id) =>
