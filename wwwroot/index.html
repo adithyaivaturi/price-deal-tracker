@@ -106,7 +106,7 @@
       <div class="brand">
         <div class="brand-icon">🏷️</div>
         <div>
-          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.5</small></h1>
+          <h1>Price &amp; Deal <span>Tracker</span> <small style="font-size:12px; color:#64748b; font-weight:500;">v2.6</small></h1>
           <div class="subtitle">Track product prices, get instant alerts and never miss a deal!</div>
         </div>
       </div>
@@ -141,12 +141,8 @@
           <input type="url" id="url" placeholder="https://www.amazon.in/..." required />
         </div>
         <div>
-          <label>Alert Email</label>
-          <input type="email" id="alertEmail" placeholder="you@gmail.com" required />
-        </div>
-        <div>
           <label>Alert Phone (SMS)</label>
-          <input type="tel" id="alertPhone" placeholder="e.g. 9398894284" />
+          <input type="tel" id="alertPhone" placeholder="e.g. 9398894284" required />
         </div>
         <button type="button" id="trackBtn" onclick="handleTrackSubmit()" class="btn-primary">+ Track Product</button>
       </form>
@@ -184,12 +180,12 @@
     function updateAuthUI() {
       const email = getUserEmail();
       const btn = document.getElementById('authBtn');
-      const emailInput = document.getElementById('alertEmail');
+      const phoneInput = document.getElementById('alertPhone');
       const container = document.querySelector('.container');
       const modal = document.getElementById('authModal');
       if (email) {
-        btn.textContent = `👤 ${email.split('@')[0]} (Sign Out)`;
-        if (emailInput && !emailInput.value) emailInput.value = email;
+        btn.textContent = `👤 ${email} (Sign Out)`;
+        if (phoneInput && !phoneInput.value) phoneInput.value = email;
         container.style.display = 'block';
         modal.style.display = 'none';
       } else {
@@ -491,7 +487,7 @@
         name: document.getElementById('name').value,
         url: rawUrl,
         targetPrice: parseFloat(document.getElementById('targetPrice').value),
-        alertEmail: document.getElementById('alertEmail').value,
+        alertEmail: '',
         alertPhone: document.getElementById('alertPhone').value,
         ownerEmail: getUserEmail(),
         currentPrice: null,
